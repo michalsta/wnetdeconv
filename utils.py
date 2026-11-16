@@ -77,6 +77,119 @@ def load_2d_spectrum(path,
                         label = label,
                         )
 
+def generate_mixture_from_components(components_path,
+                                       load_func=load_2d_spectrum,
+                                       nuclei_names = ["13C", "1H"],
+                                       mixture_name="simulated_mixture.csv",
+                                       seed=0,
+                                       save=True,
+                                       v=False,
+                                     ):
+
+    components_path = os.path.normpath(components_path)
+    out_folder = os.path.dirname(components_path)
+    paths = sorted(p for p in glob(os.path.join(components_path, "*"))
+                   if os.path.isfile(p) and not os.path.basename(p).startswith("."))
+    if not paths:
+        raise ValueError(f"No component files found in {components_path}")
+
+    components = [load_func(path) for path in paths] # removes negative instensities if they are present, however after preprocessing there should be any 
+
+    # generate random proportions
+    rng = np.random.default_rng(seed)
+    proportions = rng.random(len(components))
+    proportions = proportions / proportions.sum()
+    if v: print(f"real proportions: {dict(zip([c.label for c in components], proportions))}")
+
+    # normalize components
+    components = [c.normalized() for c in components]
+    # create mixture spectrum
+    for i in range(len(components)):
+        if i == 0: mixture = components[i] * proportions[i]
+        else: mixture += components[i] * proportions[i]
+    mixture.label = f"mixture_{seed}"
+
+    mixture_path = os.path.join(out_folder, mixture_name)
+    mixture_df = pd.DataFrame(np.column_stack((mixture.positions.T, mixture.intensities)), columns=nuclei_names + ["i"])
+    mixture_df.to_csv(mixture_path, index=False, compression='infer')
+
+    gt_path = os.path.join(out_folder, "simulated_gt.csv")
+    pd.DataFrame([proportions], columns=[c.label for c in components]).to_csv(gt_path, index=False)
+    if v: print(f"saved mixture to {mixture_path}\nsaved ground truth to {gt_path}")
+
+    return mixture, dict(zip([c.label for c in components], proportions))
+
+def mixture_from_filtered_components(components, gt_path):
+    """Normalised sum of already filtered and normalised component spectra, weighted by
+    the proportions in `gt_path` (a one-row CSV with one column per component label).
+
+    This is how the simulated mixtures of the October 2026 grids were built: the mixture
+    only has points that survive max_peak_fraction filtering in some component. Loading
+    a saved mixture file and filtering it as a whole keeps points that are in no
+    filtered component, and gives different results.
+    """
+    proportions = pd.read_csv(gt_path).loc[0]
+    mixture = components[0] * proportions[components[0].label]
+    for component in components[1:]:
+        mixture += component * proportions[component.label]
+    return mixture.normalized()
+
+def add_gaussian_noise(spectrum, sigma, seed=0, baseline="clip"):
+    """Add N(0, sigma) noise to every intensity.
+
+    Negative intensities are handled by `baseline`:
+    "clip"  - set them to 0 and drop the zero points (default);
+    "shift" - subtract the minimum from every point and keep all points
+              (the original behaviour, used for the October 2026 noise grids).
+    """
+    if baseline not in ("clip", "shift"):
+        raise ValueError(f"baseline must be 'clip' or 'shift', got {baseline!r}")
+
+    rng = np.random.default_rng(seed)
+    i_noisy = spectrum.intensities + rng.normal(0, sigma, size=len(spectrum.intensities))
+    if baseline == "shift":
+        return Spectrum(
+            positions=spectrum.positions,
+            intensities=i_noisy - i_noisy.min(),
+            label=spectrum.label,
+        )
+    i_noisy = np.clip(i_noisy, 0, None)
+    # drop the indices where the intensity is zero
+    nonzero_indices = np.where(i_noisy > 0)[0]
+    i_noisy = i_noisy[nonzero_indices]
+    positions_noisy = spectrum.positions[:, nonzero_indices]
+    spectrum_noisy = Spectrum(
+        positions=positions_noisy,
+        intensities=i_noisy,
+        label = spectrum.label
+    )
+    return spectrum_noisy
+
+def generate_mixture_from_components_old(components: list[Spectrum], folder_path, seed=0, v=False):
+
+    # generate random proportions
+    rng = np.random.default_rng(seed)
+    proportions = rng.random(len(components))
+    proportions = proportions / sum(proportions)
+    if v: print(f"real proportions: {proportions}")
+
+    # create mixture spectrum
+    for i in range(len(components)):
+        if i == 0: mixture = components[i] * proportions[i]
+        else: mixture += components[i] * proportions[i]
+    mixture = mixture.normalized()
+    mixture.label = "mixture"
+    if v: print("created mixture spectrum")
+
+    if folder_path: 
+        gt_path = f"{folder_path}/simulated_gt.csv"
+        gt_out = open(gt_path, "w")
+        gt_out.write(",".join([s.label for s in components]) + "\n")
+        gt_out.write(",".join([str(p) for p in proportions]))
+        gt_out.close()
+
+    return mixture 
+
 def plot_temperatures(data_path, 
                       max_peak_fraction=0.1, 
                       intensity_threshold=0.01,
