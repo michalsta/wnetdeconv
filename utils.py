@@ -39,7 +39,7 @@ def load_1d_spectrum(path,
 
 def load_2d_spectrum(path, 
                   dim=2, 
-                  scale_nucl={}, #{'15N':10} - 2D, {'C':10} - 4D
+                  scale_nucl={"13C":10}, #{'15N':10}, {'C':10}
                   max_peak_fraction=None, #0.1
                   intensity_threshold=0, #0.01
                   verbose=False,
@@ -133,6 +133,25 @@ def mixture_from_filtered_components(components, gt_path):
     for component in components[1:]:
         mixture += component * proportions[component.label]
     return mixture.normalized()
+
+def load_simulated_mixture(mix_path, components, max_peak_fraction, from_file=False, verbose=False):
+    """Simulated mixture for a grid run, normalised.
+
+    Default: built in memory from `components` (already filtered with
+    max_peak_fraction and normalised), weighted by the simulated_gt.csv next to
+    `mix_path` (see mixture_from_filtered_components).
+    from_file=True: load the mixture file `mix_path` and filter it as a whole with
+    max_peak_fraction, which keeps points that are in no filtered component.
+    """
+    if from_file:
+        return load_2d_spectrum(mix_path, max_peak_fraction=max_peak_fraction,
+                                verbose=verbose).normalized()
+    gt_path = os.path.join(os.path.dirname(os.path.normpath(mix_path)), "simulated_gt.csv")
+    if not os.path.exists(gt_path):
+        raise FileNotFoundError(f"building the mixture from the components needs the ground truth at {gt_path}")
+    if verbose:
+        print("mixture built from the filtered components with proportions from", gt_path)
+    return mixture_from_filtered_components(components, gt_path)
 
 def add_gaussian_noise(spectrum, sigma, seed=0, baseline="clip"):
     """Add N(0, sigma) noise to every intensity.
