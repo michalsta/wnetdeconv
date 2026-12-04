@@ -94,9 +94,13 @@ def add_scale_nucl_arg(parser):
                              "A scaling other than 'none' is appended to the results folder name.")
 
 
-def add_common_args(parser):
-    """Options every grid script accepts."""
-    add_scale_nucl_arg(parser)
+def add_common_args(parser, scale_nucl=True):
+    """Options every grid script accepts.
+
+    `scale_nucl=False` leaves out -scale_nucl, for scripts that load 1D spectra.
+    """
+    if scale_nucl:
+        add_scale_nucl_arg(parser)
     parser.add_argument("-md", type=float, default=0.1,
                         help="Value of `max_distance` for solver")
     parser.add_argument("-mpf", type=float, default=0.01,

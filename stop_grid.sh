@@ -1,7 +1,7 @@
 #!/bin/sh
 # Graceful stop for the grid scripts built on grid_search.run_grid
 # (run_grid.py, run_grid_gt.py, run_grid_gt_1D.py, run_grid_with_noise.py,
-# run_mixture_2D_gaussian_filter.py, ...).
+# run_mixture_2D_gaussian_filter.py, run_magnetstein.py, ...).
 #
 #   sh stop_grid.sh           request a stop: running grids start no new grid
 #                             points, finish the running ones, write their CSV
@@ -25,7 +25,7 @@ cd "$(dirname "$0")" || exit 1
 STOP_FILE=${GRID_STOP_FILE:-STOP_GRID}
 
 list_grids () {
-    ps -axo pid,etime,command | grep -E "python[^ ]* [^ ]*(run_grid|run_mixture_2D|mixture_2D_with_noise)[^ ]*\.py" | grep -v grep
+    ps -axo pid,etime,command | grep -E "python[^ ]* [^ ]*(run_grid|run_magnetstein|run_mixture_2D|mixture_2D_with_noise)[^ ]*\.py" | grep -v grep
 }
 
 case "$1" in
