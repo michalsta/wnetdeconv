@@ -215,7 +215,7 @@ _skbuild*/
 # Local analysis data and run outputs (nmr_analysis branch)
 /Data/
 /Results*/
-/docs/wnet_storage_log
+/docs
 /run_grid_old
 /run_separate
 /scripts_old
