@@ -560,6 +560,14 @@ python -m pytest pytest/test_basic.py::test_basic
 back to an isolated build and nanobind recompiles from scratch (slow). Build dir is
 `_skbuild_<host>_<venv>`.
 
+Because of `--no-deps`, pip does not check the installed pylmcf/wnet against the
+requirements, so `reinstall.sh` runs `.github/scripts/check_installed_deps.py`
+first and refuses to build on a mismatch: a git pin must be installed from exactly
+that commit (or be an editable checkout containing it), a version range must be
+satisfied. `--fix-deps` reinstalls mismatched non-editable dependencies from the
+declared requirements; `--skip-dep-check` builds anyway. (A PyPI wnet 1.5.0 once
+sat under the git pin unnoticed; its `dual_cut()` lacks `cost_rounding_error`.)
+
 In this working environment `wnet` and `pylmcf` are editable installs from sibling
 checkouts (`../wnet`, `../pylmcf`). Changing their C++ headers means rebuilding them
 *and* `wnetdeconv`.
