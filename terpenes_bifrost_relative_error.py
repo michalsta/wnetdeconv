@@ -111,12 +111,12 @@ def main():
     parser.add_argument("-mpf", type=float, default=0, help="max_peak_fraction of the runs (default 0)")
     parser.add_argument("--row-scale", choices=["spectrum", "truth"], default="spectrum",
                         help="how the total concentration of each solution is obtained (default spectrum)")
-    parser.add_argument("-results", default="Results_unscaled", help="results root (default Results_unscaled)")
+    parser.add_argument("-results", default="Results", help="results root (default Results)")
     parser.add_argument("-solvers", nargs="+", default=SOLVERS, help="solvers to include")
-    parser.add_argument("-out", default=None, help="output folder (default <results>/Terpenes/plots)")
+    parser.add_argument("-out", default=None, help="output folder (default Figures/Terpenes/plots/csv)")
     args = parser.parse_args()
 
-    out = args.out or f"{args.results}/Terpenes/plots"
+    out = args.out or "Figures/Terpenes/plots/csv"
     os.makedirs(out, exist_ok=True)
     df = collect(args.results, args.K, args.mpf, args.row_scale, args.solvers)
     path = f"{out}/bifrost_relative_error_K{args.K}_mpf{args.mpf}_{args.row_scale}.csv"

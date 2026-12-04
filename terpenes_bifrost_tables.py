@@ -18,7 +18,7 @@ reported in the summaries.
 
 Usage:
   python terpenes_bifrost_tables.py
-  python terpenes_bifrost_tables.py -results Results_unscaled -out Results_unscaled/Terpenes/bifrost_comparison.md
+  python terpenes_bifrost_tables.py -results Results -out Figures/Terpenes/comparison/bifrost_comparison.md
 """
 
 import argparse
@@ -174,15 +174,15 @@ def fractions_section(results, settings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("-results", default="Results_unscaled", help="results root (default Results_unscaled)")
+    parser.add_argument("-results", default="Results", help="results root (default Results)")
     parser.add_argument("-out", default=None,
-                        help="output file (default <results>/Terpenes/bifrost_comparison.md)")
+                        help="output file (default Figures/Terpenes/comparison/bifrost_comparison.md)")
     args = parser.parse_args()
 
     settings = available(args.results)
     if not settings:
         raise SystemExit(f"no complete terpenes results under {args.results}")
-    out_path = args.out or f"{args.results}/Terpenes/bifrost_comparison.md"
+    out_path = args.out or "Figures/Terpenes/comparison/bifrost_comparison.md"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
     lines = ["# Terpenes 2D HSQC: comparison with the bifrost paper (Table 10)", "",

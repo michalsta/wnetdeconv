@@ -8,7 +8,9 @@ its sum equals the sum of the true column: reconstructing A_hat = A * (1 + e)
 from Tables 2, 7 and 10 gives column-sum ratios of 1.0000 for every compound,
 while the row sums deviate by up to 12 %.
 
-Used by terpenes_bifrost_relative_error.py and terpenes_bifrost_fractions.py.
+Used by terpenes_bifrost_relative_error.py, terpenes_bifrost_fractions.py and
+Notebooks/Terpenes_bifrost_comparison.ipynb (which also uses the Amari index
+functions at the end of this module).
 """
 
 from glob import glob
@@ -87,3 +89,43 @@ def concentration_fractions(w, k, mpf):
     """Convert signal fractions w to molar fractions using the component intensities."""
     c = w / component_masses(k, mpf)
     return c / c.sum(axis=-1, keepdims=True)
+
+
+def amari_index(A, A_hat):
+    """Amari index of A_hat against A, as defined in the bifrost paper (eq. 7).
+
+    G = pinv(A) @ A_hat; the index is 0 when G is a scaled permutation matrix and at
+    most 1. It is invariant to reordering the columns of A_hat. It is 0 for any
+    rescaling of the columns of the exact A, but for an inexact A_hat its value
+    depends on the column scales (see amari_index_best_scale).
+    """
+    G = np.abs(np.linalg.pinv(A) @ A_hat)
+    m = G.shape[0]
+    rows = (G.sum(axis=1) / G.max(axis=1)).sum()
+    cols = (G.sum(axis=0) / G.max(axis=0)).sum()
+    return (rows + cols - 2 * m) / (2 * m * (m - 1))
+
+
+def amari_index_best_scale(A, A_hat, starts=(0.0, 0.3, -0.3)):
+    """Minimum of the Amari index over positive rescalings of the columns of A_hat.
+
+    The first column scale is fixed (the index is invariant to a common factor);
+    the others are optimised in log space with Nelder-Mead from several starts.
+    Returns (index, column scales).
+    """
+    from scipy.optimize import minimize
+
+    P = np.linalg.pinv(A)
+    G0 = P @ A_hat
+    m = G0.shape[1]
+
+    def index(z):
+        G = np.abs(G0 * np.exp(np.r_[0.0, z])[None, :])
+        rows = (G.sum(axis=1) / G.max(axis=1)).sum()
+        cols = (G.sum(axis=0) / G.max(axis=0)).sum()
+        return (rows + cols - 2 * m) / (2 * m * (m - 1))
+
+    best = min((minimize(index, np.full(m - 1, s), method="Nelder-Mead",
+                         options=dict(xatol=1e-6, fatol=1e-10, maxiter=4000)) for s in starts),
+               key=lambda r: r.fun)
+    return best.fun, np.exp(np.r_[0.0, best.x])
