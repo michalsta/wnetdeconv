@@ -39,11 +39,21 @@ def load_1d_spectrum(path,
 
 def load_2d_spectrum(path, 
                   dim=2, 
-                  scale_nucl={"13C":10}, #{'15N':10}, {'C':10}
+                  scale_nucl=None,
                   max_peak_fraction=None, #0.1
                   intensity_threshold=0, #0.01
                   verbose=False,
                   ):
+    """Load a 2D spectrum CSV (position columns first, intensity column `i`) as a Spectrum.
+
+    scale_nucl: required. Maps a column-name prefix to a divisor applied to that position
+    axis before the spectrum is returned, e.g. {"13C": 10} divides the 13C positions by 10.
+    Pass {} for no scaling. The scaling changes every transport distance, so it has no
+    default: an unscaled and a scaled run give different results.
+    """
+    if scale_nucl is None:
+        raise TypeError("load_2d_spectrum: scale_nucl is required; pass {} for no scaling "
+                        "or e.g. {'13C': 10} to divide the 13C positions by 10")
     label = path.split("/")[-1].split(".")[0]
     df = pd.read_csv(path)
     if 'i' not in df.columns:
@@ -78,13 +88,22 @@ def load_2d_spectrum(path,
                         )
 
 def generate_mixture_from_components(components_path,
-                                       load_func=load_2d_spectrum,
+                                       load_func=None,
                                        nuclei_names = ["13C", "1H"],
                                        mixture_name="simulated_mixture.csv",
+                                       gt_name="simulated_gt.csv",
                                        seed=0,
                                        save=True,
                                        v=False,
                                      ):
+    """Random mixture of the component spectra, saved next to the components folder.
+
+    The saved file is in the units of the input files: the default loader applies no
+    position scaling. A `load_func` must not scale positions either, or the saved
+    coordinates no longer match the column names.
+    """
+    if load_func is None:
+        load_func = lambda path: load_2d_spectrum(path, scale_nucl={})
 
     components_path = os.path.normpath(components_path)
     out_folder = os.path.dirname(components_path)
@@ -113,7 +132,7 @@ def generate_mixture_from_components(components_path,
     mixture_df = pd.DataFrame(np.column_stack((mixture.positions.T, mixture.intensities)), columns=nuclei_names + ["i"])
     mixture_df.to_csv(mixture_path, index=False, compression='infer')
 
-    gt_path = os.path.join(out_folder, "simulated_gt.csv")
+    gt_path = os.path.join(out_folder, gt_name)
     pd.DataFrame([proportions], columns=[c.label for c in components]).to_csv(gt_path, index=False)
     if v: print(f"saved mixture to {mixture_path}\nsaved ground truth to {gt_path}")
 
@@ -134,19 +153,22 @@ def mixture_from_filtered_components(components, gt_path):
         mixture += component * proportions[component.label]
     return mixture.normalized()
 
-def load_simulated_mixture(mix_path, components, max_peak_fraction, from_file=False, verbose=False):
+def load_simulated_mixture(mix_path, components, max_peak_fraction, scale_nucl, from_file=False,
+                           verbose=False, gt_name="simulated_gt.csv"):
     """Simulated mixture for a grid run, normalised.
 
     Default: built in memory from `components` (already filtered with
-    max_peak_fraction and normalised), weighted by the simulated_gt.csv next to
-    `mix_path` (see mixture_from_filtered_components).
-    from_file=True: load the mixture file `mix_path` and filter it as a whole with
-    max_peak_fraction, which keeps points that are in no filtered component.
+    max_peak_fraction, scaled and normalised), weighted by the simulated_gt.csv next to
+    `mix_path` (see mixture_from_filtered_components); `gt_name` is the name of that
+    ground truth file.
+    from_file=True: load the mixture file `mix_path` with `scale_nucl` and filter it as a
+    whole with max_peak_fraction, which keeps points that are in no filtered component.
+    `scale_nucl` must be the scaling the components were loaded with.
     """
     if from_file:
-        return load_2d_spectrum(mix_path, max_peak_fraction=max_peak_fraction,
+        return load_2d_spectrum(mix_path, scale_nucl=scale_nucl, max_peak_fraction=max_peak_fraction,
                                 verbose=verbose).normalized()
-    gt_path = os.path.join(os.path.dirname(os.path.normpath(mix_path)), "simulated_gt.csv")
+    gt_path = os.path.join(os.path.dirname(os.path.normpath(mix_path)), gt_name)
     if not os.path.exists(gt_path):
         raise FileNotFoundError(f"building the mixture from the components needs the ground truth at {gt_path}")
     if verbose:
