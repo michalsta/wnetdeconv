@@ -321,6 +321,21 @@ def _require_independent_trash_support() -> None:
     )
 
 
+def _warn_no_cost_rounding() -> None:
+    """Warn that precision refinement is disabled because the installed wnet's
+    dual_cut() does not report cost_rounding_error."""
+    import warnings
+    warnings.warn(
+        "The installed wnet's dual_cut() does not report cost_rounding_error, so "
+        "the cutting-plane solver cannot check whether a precision refinement "
+        "coarsens the cost grid; refinement is disabled and the run stops with "
+        "status 'precision_limit' where it would have refined. Install the wnet "
+        "revision pinned in pyproject.toml.",
+        RuntimeWarning,
+        stacklevel=4,
+    )
+
+
 class DeconvSolver:
     """
     Aligns an empirical spectrum to one or more theoretical spectra using a Wasserstein network approach.
@@ -1019,7 +1034,9 @@ class DeconvSolver:
         precision refinement is kept only if it does not coarsen the cost grid
         past ``max(tol, 1e-6 |fun|)`` at the best point (otherwise it is undone
         and the status is ``"precision_limit"``), so the certified problem
-        stays faithful to the real one. Set ``real_cost_certificate = True`` on
+        stays faithful to the real one. A wnet whose ``dual_cut()`` does not
+        report ``cost_rounding_error`` cannot be gated: no refinement is kept
+        and a RuntimeWarning is issued. Set ``real_cost_certificate = True`` on
         the solver to certify the real-cost problem instead.
         """
         n = len(self.theoretical_spectra)
@@ -1072,9 +1089,16 @@ class DeconvSolver:
         is widened into one for the real-cost problem: the cut is scaled down
         by the largest relative cost round-up, the upper bound is raised by
         ``cost_error`` and ``rounding_error`` becomes supply plus cost error.
-        With a wnet that does not report the cost terms they are zero.
+        With a wnet that does not report the cost terms they are zero, and
+        :attr:`real_cost_certificate` raises; the precision-refinement gate
+        then refuses to refine (see ``optimize_cutting_plane``).
         """
         c = dict(self.graph.dual_cut())
+        if self.real_cost_certificate and "cost_rounding_error" not in c:
+            raise RuntimeError(
+                "real_cost_certificate=True needs a wnet whose dual_cut() reports "
+                "cost_rounding_error; the installed wnet does not. Install the wnet "
+                "revision pinned in pyproject.toml.")
         rho = float(c.get("cost_round_up_ratio", 0.0))
         cost_error = float(c.get("cost_rounding_error", 0.0))
         lower_slack = float(c.get("cost_lower_slack", 0.0))
@@ -1381,7 +1405,16 @@ class DeconvSolver:
                 # mass); otherwise restore the previous network and stop.
                 self.set_point(best_x, with_duals=sweep_duals)
                 refined_cut = self.graph.dual_cut()
-                refined_cost_error = float(refined_cut.get("cost_rounding_error", 0.0))
+                if "cost_rounding_error" not in refined_cut:
+                    # Without the cost rounding error the gate cannot measure
+                    # how far the refinement coarsened the cost grid. Treating
+                    # the missing value as 0 would accept every refinement, so
+                    # reject it instead.
+                    self._restore_precision_state(state)
+                    _warn_no_cost_rounding()
+                    status = "precision_limit"
+                    break
+                refined_cost_error = float(refined_cut["cost_rounding_error"])
                 scale = max(abs(float(self.total_cost())),
                             self._escape_price * float(self.empirical_spectrum.sum_intensities))
                 fidelity = max(gap_tol, best_cost_error, 1e-6 * scale)
