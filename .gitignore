@@ -211,3 +211,18 @@ __marimo__/
 
 # scikit-build-core persistent build dir (used by reinstall.sh)
 _skbuild*/
+
+# Local analysis data and run outputs (nmr_analysis branch)
+/Data/
+/Results*/
+/docs/wnet_storage_log
+/run_grid_old
+/run_separate
+/scripts_old
+/scripts_magnetstein_old
+/Figures
+/Other_notebooks
+
+# OS / editor files
+.DS_Store
+.vscode/
