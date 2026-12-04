@@ -41,7 +41,7 @@ import pandas as pd
 
 from plot_terpenes_parity import SURFACE, TEXT, TEXT_SECONDARY, GRID, BAR_WIDTH, BAR_CAP, bars_on_top
 
-OUT = "Results/2D_plots/simulated_clipped"
+OUT = "Figures/2D_plots/simulated_clipped"
 GRID_SIZE = 400
 # Noise model of the noise grids (run_grid_with_noise_clipped.sh): negative intensities clipped to 0.
 NOISE = "clip"
@@ -275,9 +275,10 @@ def plot_strips(ds, kind, out_path):
 
 
 def main():
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    csv_path = os.path.join(os.path.dirname(OUT), "csv", os.path.basename(OUT) + ".csv")
+    os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     df, status = collect()
-    df.to_csv(f"{OUT}.csv", index=False)
+    df.to_csv(csv_path, index=False)
     for cond in CONDITIONS:
         plot(df, status, cond, f"{OUT}_{cond}.png")
     for ds in DATASETS:
@@ -285,7 +286,7 @@ def main():
             if plot_strips(ds, kind, f"{OUT}_{ds}_{name}.png"):
                 print(f"written {OUT}_{ds}_{name}.png")
     missing = {k: n for k, n in status.items() if n < GRID_SIZE}
-    print(f"written {OUT}_<condition>.png ({len(CONDITIONS)} figures) and {OUT}.csv")
+    print(f"written {OUT}_<condition>.png ({len(CONDITIONS)} figures) and {csv_path}")
     for (cond, ds, solver), n in missing.items():
         print(f"  not plotted: {cond} {ds} {solver} ({n} of {GRID_SIZE} grid points)")
 

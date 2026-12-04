@@ -23,7 +23,7 @@ error bar: minimum to maximum over the same points.
   was exported on 255 13C rows against 256 in the other files and is resampled
   onto the common axis (Data/FBrCl_asm/resample_chlorobenzene.py); results
   computed from the original file are kept in
-  Results/FBrCl_asm/chlorobenzene_255_rows/2D_clipped_thr_K_chlorobenzene_255_rows.
+  Results_archive/chlorobenzene_255_rows_2026-12-04/FBrCl_asm/chlorobenzene_255_rows/2D_clipped_thr_K_chlorobenzene_255_rows.
 2D clipped mixture_1_1_1 (-dim 2D_clipped_1_1_1 -K K): as 2D clipped, but
   mixture_1_1_1 of both datasets only (FBrCl_benzen: nominal gt, FBrCl_asm:
   integrated gt).
@@ -78,7 +78,7 @@ from plot_terpenes_parity import SURFACE, TEXT, TEXT_SECONDARY, GRID, BAR_WIDTH,
 SOLVERS = {"deconv": "deconv (≈ constrained)", "magnetstein": "magnetstein"}
 CONFIGS = {
     "1D": dict(
-        out="Results/1D_plots/parity_1D",
+        out="Figures/1D_plots/parity_1D",
         title="1D ¹H deconvolution: estimated vs true proportions",
         datasets={
             "FBrCl_benzen": dict(
@@ -91,7 +91,7 @@ CONFIGS = {
                 min_trash=0.2, region="trash costs ≥ 0.2 ppm (full transport)"),
         }),
     "2D": dict(
-        out="Results/2D_plots/parity_2D_baseline_correction",
+        out="Figures/2D_plots/parity_2D_baseline_correction",
         title="2D HSQC deconvolution (2D_baseline_correction_min spectra): estimated vs true proportions",
         datasets={
             "FBrCl_benzen": dict(
@@ -105,7 +105,7 @@ CONFIGS = {
         }),
     # {K} is replaced by the -K option.
     "2D_clipped": dict(
-        out="Results/2D_plots/parity_2D_clipped_K{K}",
+        out="Figures/2D_plots/parity_2D_clipped_K{K}",
         title="2D HSQC deconvolution (clipped spectra, noise threshold {K}σ): estimated vs true proportions",
         datasets={
             "FBrCl_benzen": dict(
@@ -120,7 +120,7 @@ CONFIGS = {
         }),
     # As 2D_clipped, mixture_1_1_1 of both datasets only. {K} is replaced by the -K option.
     "2D_clipped_1_1_1": dict(
-        out="Results/2D_plots/parity_2D_clipped_1_1_1_K{K}",
+        out="Figures/2D_plots/parity_2D_clipped_1_1_1_K{K}",
         title="2D HSQC deconvolution of mixture_1_1_1 (clipped spectra, noise threshold {K}σ): "
               "estimated vs true proportions",
         datasets={
@@ -136,7 +136,7 @@ CONFIGS = {
     # As 2D_clipped_1_1_1, with FBrCl_benzen plotted against both its nominal ground
     # truth and the per-proton 1D integral estimate. {K} is replaced by the -K option.
     "2D_clipped_1_1_1_gt_compare": dict(
-        out="Results/2D_plots/parity_2D_clipped_1_1_1_K{K}_gt_compare",
+        out="Figures/2D_plots/parity_2D_clipped_1_1_1_K{K}_gt_compare",
         title="2D HSQC deconvolution of mixture_1_1_1 (clipped spectra, noise threshold {K}σ): "
               "estimated vs true proportions",
         nominal_label="hollow: nominal gt (FBrCl_benzen, 1/3 each)",
@@ -154,7 +154,7 @@ CONFIGS = {
     # As 2D_clipped_1_1_1_gt_compare, integrated ground truths only. {K} is replaced by
     # the -K option.
     "2D_clipped_1_1_1_integrated": dict(
-        out="Results/2D_plots/parity_2D_clipped_1_1_1_K{K}_integrated",
+        out="Figures/2D_plots/parity_2D_clipped_1_1_1_K{K}_integrated",
         title="2D HSQC deconvolution of mixture_1_1_1 (clipped spectra, noise threshold {K}σ): "
               "estimated vs integrated proportions",
         datasets={
@@ -175,7 +175,7 @@ CONFIGS = {
     # combined parity plots until the order is confirmed.
     # Columns are noise thresholds; "gt" names the ground-truth file.
     "2D_clipped_asm_10_5_1": dict(
-        out="Results/2D_plots/parity_2D_clipped_FBrCl_asm_mixture_10_5_1",
+        out="Figures/2D_plots/parity_2D_clipped_FBrCl_asm_mixture_10_5_1",
         title="FBrCl_asm mixture_10_5_1, 2D HSQC deconvolution (clipped spectra): "
               "estimated vs true proportions",
         integrated_text="gt",
@@ -191,7 +191,7 @@ CONFIGS = {
     # unconfirmed Br:Cl:F = 10:4.04:1 reading (see 2D_clipped_asm_10_5_1); the plot
     # does not say so on purpose. {K} is replaced by the -K option.
     "2D_clipped_10_5_1": dict(
-        out="Results/2D_plots/parity_2D_clipped_10_5_1_K{K}",
+        out="Figures/2D_plots/parity_2D_clipped_10_5_1_K{K}",
         title="2D HSQC deconvolution of mixture_10_5_1 (clipped spectra, noise threshold {K}σ): "
               "estimated vs true proportions",
         integrated_text="gt",
@@ -207,7 +207,7 @@ CONFIGS = {
         }),
     # Columns are max_peak_fraction settings of one dataset; "ds" names the dataset.
     "2D_clipped_FBr": dict(
-        out="Results/2D_plots/parity_2D_clipped_FBr",
+        out="Figures/2D_plots/parity_2D_clipped_FBr",
         title="FBr 2D HSQC deconvolution (clipped spectra): estimated vs true proportions",
         datasets={
             f"FBr, max_peak_fraction {mpf}": dict(
@@ -342,11 +342,12 @@ def main():
         cfg = dict(cfg, out=cfg["out"].replace("{K}", str(args.K)), title=cfg["title"].replace("{K}", str(args.K)),
                    datasets={ds: dict(d, pattern=d["pattern"].replace("{K}", str(args.K)))
                              for ds, d in cfg["datasets"].items()})
-    os.makedirs(os.path.dirname(cfg["out"]), exist_ok=True)
+    csv_path = os.path.join(os.path.dirname(cfg["out"]), "csv", os.path.basename(cfg["out"]) + ".csv")
+    os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     df = collect(cfg)
-    df.to_csv(f"{cfg['out']}.csv", index=False)
+    df.to_csv(csv_path, index=False)
     plot(df, cfg, f"{cfg['out']}.png")
-    print(f"written {cfg['out']}.png and {cfg['out']}.csv")
+    print(f"written {cfg['out']}.png and {csv_path}")
 
 
 if __name__ == "__main__":

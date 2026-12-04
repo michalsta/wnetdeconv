@@ -168,15 +168,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-K", type=int, default=5, help="noise threshold of the input spectra (default 5)")
     parser.add_argument("-mpf", type=float, default=0, help="max_peak_fraction of the runs (default 0)")
-    parser.add_argument("-out", default="Results/Terpenes/plots", help="output folder")
+    parser.add_argument("-out", default="Figures/Terpenes/plots", help="output folder (PNG; the CSV goes to <out>/csv)")
     args = parser.parse_args()
 
-    os.makedirs(args.out, exist_ok=True)
+    os.makedirs(f"{args.out}/csv", exist_ok=True)
     df = collect(args.K, args.mpf)
-    stem = f"{args.out}/parity_K{args.K}_mpf{args.mpf}"
-    df.to_csv(f"{stem}.csv", index=False)
-    plot(df, args.K, args.mpf, f"{stem}.png")
-    print(f"written {stem}.png and {stem}.csv")
+    name = f"parity_K{args.K}_mpf{args.mpf}"
+    csv_path = f"{args.out}/csv/{name}.csv"
+    df.to_csv(csv_path, index=False)
+    plot(df, args.K, args.mpf, f"{args.out}/{name}.png")
+    print(f"written {args.out}/{name}.png and {csv_path}")
 
 
 if __name__ == "__main__":
