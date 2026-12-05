@@ -568,9 +568,13 @@ satisfied. `--fix-deps` reinstalls mismatched non-editable dependencies from the
 declared requirements; `--skip-dep-check` builds anyway. (A PyPI wnet 1.5.0 once
 sat under the git pin unnoticed; its `dual_cut()` lacks `cost_rounding_error`.)
 
-In this working environment `wnet` and `pylmcf` are editable installs from sibling
-checkouts (`../wnet`, `../pylmcf`). Changing their C++ headers means rebuilding them
-*and* `wnetdeconv`.
+In this working environment `wnet` and `pylmcf` are regular (non-editable) installs
+built from the pinned git commits (`pip install --no-deps --force-reinstall "<pin>"`
+or `reinstall.sh --fix-deps`); there are no sibling checkouts. The version string
+does not identify the build: the pinned wnet commit still reports `1.5.0`, like the
+PyPI 1.5.0 release it is ahead of, so check the commit recorded in `direct_url.json`
+(`.github/scripts/check_installed_deps.py` does this). After moving a pin, reinstall
+the dependency, then rebuild `wnetdeconv`.
 
 Releasing: `.github/scripts/check_version.py` asserts that the latest git tag equals
 `v` + `project.version` in `pyproject.toml`. Bump the version in `pyproject.toml`
