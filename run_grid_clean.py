@@ -39,7 +39,6 @@ def main():
     if not mix_path or not os.path.exists(mix_path):
         generate_mixture_from_components(
             components_path=args.data_path,
-            mixture_name="simulated_mixture.csv",
             seed=0,
             v=args.v,
             nuclei_names=["13C", "1H"],
