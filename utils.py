@@ -87,6 +87,110 @@ def load_2d_spectrum(path,
                         label = label,
                         )
 
+def read_hsqc_matrix(path):
+    """Read an HSQC exported as a dense tab-separated matrix.
+
+    Layout (Mnova export, Data/Aachmann_HSQC): row 0 holds the 1H axis (ppm) after an
+    empty corner cell, column 0 holds the 13C axis (ppm), every line ends with a tab.
+    Returns (c_ppm, h_ppm, z) with z of shape (len(c_ppm), len(h_ppm)).
+    """
+    a = np.genfromtxt(path, delimiter="\t")
+    # The trailing tab adds a column that is NaN in every data row.
+    a = a[:, ~np.all(np.isnan(a[1:]), axis=0)]
+    h_ppm, c_ppm, z = a[0, 1:], a[1:, 0], a[1:, 1:]
+    if np.isnan(h_ppm).any() or np.isnan(c_ppm).any() or np.isnan(z).any():
+        raise ValueError(f"{path}: NaN left in the axes or the data after dropping the trailing column")
+    return c_ppm, h_ppm, z
+
+
+def load_hsqc_matrix(path,
+                     scale_nucl,
+                     max_peak_fraction=0.05,
+                     verbose=False,
+                     ):
+    """Load a dense-matrix HSQC (see read_hsqc_matrix) as a 2D Spectrum, positions (13C, 1H).
+
+    Every grid point with intensity above max_peak_fraction * max is kept as one point;
+    points at or below it, including all negative values, are dropped. max_peak_fraction
+    must be > 0, because the matrices carry negative noise and phase artefacts.
+
+    scale_nucl: as in load_2d_spectrum, e.g. {"13C": 10} divides the 13C positions by 10;
+    {} for no scaling. Required: the scaling changes every transport distance.
+
+    The spectra in Data/Aachmann_HSQC are on different grids (1H step 0.0095-0.0117 ppm,
+    13C step 0.117 or 0.146 ppm) and their intensity scales differ by orders of magnitude;
+    normalise before mixing or deconvolving.
+    """
+    if scale_nucl is None:
+        raise TypeError("load_hsqc_matrix: scale_nucl is required; pass {} for no scaling "
+                        "or e.g. {'13C': 10} to divide the 13C positions by 10")
+    if not max_peak_fraction or max_peak_fraction <= 0:
+        raise ValueError("load_hsqc_matrix: max_peak_fraction must be > 0")
+    unknown = set(scale_nucl) - {"13C", "1H"}
+    if unknown:
+        raise ValueError(f"load_hsqc_matrix: unknown nuclei in scale_nucl: {sorted(unknown)}")
+
+    label = os.path.basename(path).split(".")[0]
+    c_ppm, h_ppm, z = read_hsqc_matrix(path)
+    C, H = np.meshgrid(c_ppm, h_ppm, indexing="ij")
+    keep = z > z.max() * max_peak_fraction
+    if verbose:
+        positive = z[z > 0].sum()
+        print(f"{label}\ngrid {z.shape[0]} x {z.shape[1]} (13C x 1H), "
+              f"max {z.max():.4g}, min {z.min():.4g}\n"
+              f"points above max * {max_peak_fraction}: {keep.sum()}, "
+              f"% of positive signal left: {100 * z[keep].sum() / positive:.2f}\n")
+
+    positions = np.vstack([C[keep] / scale_nucl.get("13C", 1),
+                           H[keep] / scale_nucl.get("1H", 1)])
+    return Spectrum(positions=positions,
+                    intensities=z[keep],
+                    label=label,
+                    )
+
+
+def load_hsqc_maxima(path,
+                     scale_nucl,
+                     max_peak_fraction=0.05,
+                     size=(5, 5),
+                     verbose=False,
+                     ):
+    """Load a dense-matrix HSQC (see read_hsqc_matrix) as its local maxima, positions (13C, 1H).
+
+    A point is kept if it is the maximum of the `size` window (13C points x 1H points)
+    centred on it and above max_peak_fraction * max. Its intensity is the peak height, not
+    the peak volume. Use against point templates: a broad peak given as many grid points can
+    be matched more cheaply by a mixture of templates scattered inside it than by the one
+    template it belongs to.
+
+    scale_nucl: as in load_hsqc_matrix. Required.
+    """
+    from scipy.ndimage import maximum_filter
+
+    if scale_nucl is None:
+        raise TypeError("load_hsqc_maxima: scale_nucl is required; pass {} for no scaling "
+                        "or e.g. {'13C': 10} to divide the 13C positions by 10")
+    if not max_peak_fraction or max_peak_fraction <= 0:
+        raise ValueError("load_hsqc_maxima: max_peak_fraction must be > 0")
+    unknown = set(scale_nucl) - {"13C", "1H"}
+    if unknown:
+        raise ValueError(f"load_hsqc_maxima: unknown nuclei in scale_nucl: {sorted(unknown)}")
+
+    label = os.path.basename(path).split(".")[0]
+    c_ppm, h_ppm, z = read_hsqc_matrix(path)
+    keep = (z == maximum_filter(z, size=size, mode="nearest")) & (z > z.max() * max_peak_fraction)
+    ci, hi = np.nonzero(keep)
+    if verbose:
+        print(f"{label}\nlocal maxima ({size[0]} x {size[1]}) above max * {max_peak_fraction}: "
+              f"{len(ci)}\n")
+    positions = np.vstack([c_ppm[ci] / scale_nucl.get("13C", 1),
+                           h_ppm[hi] / scale_nucl.get("1H", 1)])
+    return Spectrum(positions=positions,
+                    intensities=z[ci, hi],
+                    label=label,
+                    )
+
+
 def generate_mixture_from_components(components_path,
                                        load_func=None,
                                        nuclei_names = ["13C", "1H"],
