@@ -200,6 +200,64 @@ def baseline_min(df, noise_threshold_sigma=None, v=False):
     if v: print("after baseline correction", df.shape)
     return df
 
+PROCESSING_METHODS = ("none", "clip", "median", "abs", "min")
+
+def parse_processing(spec):
+    """
+    Parses a processing name as used in data folder names into (method, noise_threshold_sigma):
+    "abs", "min", "median", "median_thr_K", "clip" or "clip_thr_K" (K = noise threshold in sigma).
+    """
+    for method in ("clip", "median"):
+        if spec.startswith(f"{method}_thr_"):
+            return method, float(spec[len(method) + 5:])
+    if spec in ("abs", "min", "median", "clip"):
+        return spec, None
+    raise ValueError(f"unknown processing {spec!r}; expected abs, min, median, median_thr_K, clip or clip_thr_K")
+
+def process_columns(df, method, noise_threshold_sigma=None, noise_snr=None, noise_seed=0, label="", v=False):
+    """
+    Processes one spectrum in columns format (13C, 1H, i) covering the full grid.
+    Returns (processed df, noise sigma or None).
+
+    method: "clip" (negative intensities set to zero and removed), "median" (empty-region median
+    baseline, then clipping), "abs" (absolute values), "min" (global minimum subtracted) or "none".
+    noise_threshold_sigma is allowed with "clip" and "median" only.
+
+    If noise_snr is given, Gaussian noise with sigma = max(intensity) / noise_snr is added to every
+    point before processing. With method="abs" the absolute value is taken first, the noise is added
+    to the absolute spectrum and negative noisy intensities are then set to zero and removed.
+    """
+    if method not in PROCESSING_METHODS:
+        raise ValueError(f"method must be one of {PROCESSING_METHODS}, got {method!r}")
+    if noise_threshold_sigma is not None and method not in ("clip", "median"):
+        raise ValueError("noise_threshold_sigma requires method 'clip' or 'median'")
+
+    sigma = None
+    # Noise is added to the full grid before clipping or baseline correction, so that these steps see
+    # the noise as they would in measured data. With method="abs" the absolute value is taken first
+    # and the noise is added afterwards (negative noisy intensities are then clipped, see below).
+    if noise_snr and method != "abs":
+        noisy, sigma = add_gaussian_noise(df['i'], snr=noise_snr, seed=noise_seed, label=label)
+        df = df.assign(i=noisy)
+        if v: print(f"after adding gaussian noise (snr={noise_snr}, sigma={sigma})", df.shape)
+
+    if method == "clip":
+        df = clip_negative_intensities(df, noise_threshold_sigma=noise_threshold_sigma, v=v)
+    elif method == "median":
+        df = baseline_median(df, noise_threshold_sigma, v=v)
+    elif method == "abs":
+        df = absolute_intensities(df, v=v)
+        if noise_snr:
+            # Noise is added on the full grid (the absolute value only drops exact zeros), and the
+            # negative noisy intensities are set to zero and removed.
+            noisy, sigma = add_gaussian_noise(df['i'], snr=noise_snr, seed=noise_seed, label=label)
+            df = df.assign(i=noisy)
+            if v: print(f"after adding gaussian noise (snr={noise_snr}, sigma={sigma})", df.shape)
+            df = clip_negative_intensities(df, v=v)
+    elif method == "min":
+        df = baseline_min(df, v=v)
+    return df, sigma
+
 def preprocess(data_path, correct_baseline=True, absolute=False, extension=".csv.gz", mnova_columns=False, gaussian_filtering=None,
                noise_snr=None, noise_seed=0, clip_negative=False, noise_threshold_sigma=None, baseline_method="min", v=True):
     """
@@ -300,35 +358,14 @@ def preprocess(data_path, correct_baseline=True, absolute=False, extension=".csv
         df = grid_to_columns(df)
         if v: print("before", df.shape)
 
-        # Noise is added to the full grid before clipping or baseline correction, so that these steps see
-        # the noise as they would in measured data. With absolute=True the absolute value is taken first
-        # and the noise is added afterwards (negative noisy intensities are then clipped, see below).
-        if noise_snr and not absolute:
-            noisy, sigma = add_gaussian_noise(df['i'], snr=noise_snr, seed=noise_seed, label=label)
-            df = df.assign(i=noisy)
-            if v: print(f"after adding gaussian noise (snr={noise_snr}, sigma={sigma})", df.shape)
+        if clip_negative: method, out_folder = "clip", OUT_FOLDER_C
+        elif median_baseline: method, out_folder = "median", OUT_FOLDER_M
+        elif absolute: method, out_folder = "abs", OUT_FOLDER_A
+        elif correct_baseline: method, out_folder = "min", OUT_FOLDER_B
+        else: method, out_folder = "none", OUT_FOLDER
 
-        if clip_negative:
-            df = clip_negative_intensities(df, noise_threshold_sigma=noise_threshold_sigma, v=v)
-            out_folder = OUT_FOLDER_C
-        elif median_baseline:
-            df = baseline_median(df, noise_threshold_sigma, v=v)
-            out_folder = OUT_FOLDER_M
-        elif absolute:
-            df = absolute_intensities(df, v=v)
-            if noise_snr:
-                # Noise is added on the full grid (the absolute value only drops exact zeros), and the
-                # negative noisy intensities are set to zero and removed.
-                noisy, sigma = add_gaussian_noise(df['i'], snr=noise_snr, seed=noise_seed, label=label)
-                df = df.assign(i=noisy)
-                if v: print(f"after adding gaussian noise (snr={noise_snr}, sigma={sigma})", df.shape)
-                df = clip_negative_intensities(df, v=v)
-            out_folder = OUT_FOLDER_A
-        elif correct_baseline:
-            df = baseline_min(df, v=v)
-            out_folder = OUT_FOLDER_B
-        else:
-            out_folder = OUT_FOLDER
+        df, _ = process_columns(df, method, noise_threshold_sigma=noise_threshold_sigma,
+                                noise_snr=noise_snr, noise_seed=noise_seed, label=label, v=v)
 
         df.to_csv(f"{out_folder}/{label}{extension}", index=False, compression='infer')
         if v: print()

@@ -1,20 +1,19 @@
 # Grid search over experimental/theoretical trash costs (run_grid_with_noise.py)
-# on a simulated mixture with added Gaussian noise, using the clipped and
-# noise-thresholded 2D HSQC spectra of FBrCl_benzen, FBrCl_asm and Terpenes.
+# on a simulated mixture with added Gaussian noise, for the clipped and
+# noise-thresholded 2D HSQC processing of FBrCl_benzen, FBrCl_asm and Terpenes.
 #
-# Input spectra: preprocess.py with clip_negative=True and
-# noise_threshold_sigma=K -> Data/<dataset>/2D_clipped_thr_K/components.
-# The same thresholded components are used both to build the mixture and to
-# deconvolve it. run_grid_with_noise.py (called without mix_path) builds the
-# mixture as run_grid.py does (seed 0, written to
-# Data/<dataset>/2D_clipped_thr_K/simulated_mixture.csv with the proportions in
-# simulated_gt.csv), loads it with max_peak_fraction, then adds Gaussian noise
-# with sigma = max mixture intensity / SNR (seed 0) at the mixture's existing
-# points, clips negative values and drops zero-intensity points.
+# Full-grid noise pipeline: the mixture (seed 0) is built from the raw component
+# grids in Data/<dataset>/2D/components, Gaussian noise with sigma = max mixture
+# intensity / SNR (noise seed 0) is added to every grid point, and the noisy
+# mixture is processed like the components: negative intensities clipped and
+# points below K * sigma (MAD estimate on the full grid) removed (-preprocess
+# clip_thr_K). max_peak_fraction is then applied to the mixture as a whole.
+# The components are processed the same way without noise. SNR 0 runs the
+# noiseless control. Results: Results/<dataset>/2D_clipped_thr_K/T2/grid_gaussian_noise_full_grid.
 #
 # max_peak_fraction and the Terpenes magnetstein trash-cost limit as in
-# run_grid_clipped.sh. FBr uses Data/FBr/2D_clipped (clipped only, no noise
-# threshold, independent of K) with max_peak_fraction 0.01 and runs last.
+# run_grid_clipped.sh. FBr uses clipping only (-preprocess clip, results in
+# Results/FBr/2D_clipped) with max_peak_fraction 0.01 and runs last.
 #
 # K: noise threshold, J: worker processes per grid. Override with e.g.
 #   K=4 J=8 sh run_grid_with_noise_clipped.sh
@@ -31,15 +30,16 @@ MD=0.1
 
 noisy () {
     # $1 = dataset, $2 = max_peak_fraction, $3 = solver, $4 = SNR, $5 = extra options,
-    # $6 = clip suffix (default clipped_thr_K)
-    clip=${6:-clipped_thr_$K}
+    # $6 = processing (default clip_thr_K); the results folder is 2D_clipped or 2D_clipped_thr_K
+    processing=${6:-clip_thr_$K}
+    folder=$(echo "2D_$processing" | sed 's/^2D_clip/2D_clipped/')
     python run_grid_with_noise.py -scale_nucl "$SCALE" \
-        "Data/$1/2D_$clip/components" \
-        "Results/$1/2D_$clip" \
-        $3 -md $MD -mpf $2 -v -ct -j $J -snr $4 $5
+        "Data/$1/2D/components" \
+        "Results/$1/$folder" \
+        $3 -preprocess $processing -md $MD -mpf $2 -v -ct -j $J -snr $4 $5
 }
 
-for snr in 100 75
+for snr in 0 100 75
 do
     echo "SNR = ${snr}"
     for s in deconv constrained magnetstein
@@ -50,11 +50,11 @@ do
     done
 done
 
-for snr in 100 75
+for snr in 0 100 75
 do
     echo "SNR = ${snr} (FBr)"
     for s in deconv constrained magnetstein
     do
-        noisy FBr 0.01 $s $snr "" clipped
+        noisy FBr 0.01 $s $snr "" clip
     done
 done
