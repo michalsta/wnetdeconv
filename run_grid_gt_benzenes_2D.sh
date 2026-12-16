@@ -64,7 +64,7 @@
 # scaling of the 2D spectra (passed as -scale_nucl), 'none' or e.g. 13C=10 to divide
 # the 13C axis by 10; a scaling other than 'none' is appended to the results folder
 # name. Override with e.g.
-#   J=8 SCALE=none SOLVERS="constrained magnetstein" sh run_grid_gt_benzenes_2D_preprocessing.sh
+#   J=8 SCALE=none SOLVERS="constrained magnetstein" sh run_grid_gt_benzenes_2D.sh
 # Runs resume by default: rerunning after a kill skips grid points already in the CSV.
 SCALE=${SCALE:-13C=10}
 SOLVERS=${SOLVERS:-"deconv constrained magnetstein"}
@@ -110,42 +110,57 @@ asm () {
 # full-resolution FBrCl grids (mpf 0 on 2D_clipped and 2D_baseline_median) run
 # last, so they can be stopped without holding up the rest.
 
-# 1. Noise-thresholded spectra.
+# # 1. Noise-thresholded spectra.
+# for s in $SOLVERS
+# do
+#     for k in 4 5 6
+#     do
+#         benzen 2D_clipped_thr_$k 0 $s
+#         asm 2D_clipped_thr_$k 0 $s
+#     done
+# done
+
+# # 2. Minimum baseline correction, cut above the pedestal.
+# for s in $SOLVERS
+# do
+#     fbr 2D_baseline_min 0.1 $s
+#     benzen 2D_baseline_min 0.2 $s
+#     asm 2D_baseline_min 0.1 $s
+# done
+
+# # 3. FBr clipped and median baseline correction.
+# for s in $SOLVERS
+# do
+#     for mpf in 0.01
+#     do 
+#         fbr 2D_clipped $mpf $s
+#         fbr 2D_baseline_median $mpf $s
+#     done
+# done
+
+# 4. FBrCl, clipped and median baseline correction
 for s in $SOLVERS
 do
-    for k in 4 5 6
-    do
-        benzen 2D_clipped_thr_$k 0 $s
-        asm 2D_clipped_thr_$k 0 $s
+    for mpf in 0.01
+    do 
+        asm 2D_clipped $mpf $s
+        asm 2D_baseline_median $mpf $s
+        benzen 2D_clipped $mpf $s
+        benzen 2D_baseline_median $mpf $s
     done
 done
 
-# 2. Minimum baseline correction, cut above the pedestal.
-for s in $SOLVERS
-do
-    fbr 2D_baseline_min 0.1 $s
-    benzen 2D_baseline_min 0.2 $s
-    asm 2D_baseline_min 0.1 $s
-done
+# 5. FBrCl, clipped and median baseline correction, no cut. Slowest.
+# for s in $SOLVERS
+# do
+#     for prep in 2D_clipped 2D_baseline_median
+#     do 
+#         asm $prep 0 $s
+#         # benzen $prep 0 $s
+#     done
+# done
 
-# 3. FBr, clipped and median baseline correction.
-for s in $SOLVERS
-do
-    fbr 2D_clipped 0.01 $s
-    fbr 2D_baseline_median 0.01 $s
-done
-
-# 4. FBrCl, clipped and median baseline correction, no cut. Slowest.
-for s in $SOLVERS
-do
-    for prep in 2D_clipped 2D_baseline_median
-    do
-        benzen $prep 0 $s
-        asm $prep 0 $s
-    done
-done
-
-# 5. FBr 2D_clipped with max_peak_fraction 0.001 (96% of the signal, 4908-8011
+# 6. FBr 2D_clipped with max_peak_fraction 0.001 (96% of the signal, 4908-8011
 #    points per spectrum). No grid point finished within 5 minutes.
 # for s in $SOLVERS
 # do

@@ -17,7 +17,7 @@ error bar: minimum to maximum over the same points.
     shifted by 0.026-0.042 ppm relative to the components, are partly trashed.
 2D (-dim 2D, results of run_grid_gt.sh on the 2D_baseline_correction_min spectra):
   the whole default grid (0.005-0.1).
-2D clipped (-dim 2D_clipped -K K, results of run_grid_gt_benzenes_2D_preprocessing.sh on the
+2D clipped (-dim 2D_clipped -K K, results of run_grid_gt_benzenes_2D.sh on the
   2D_clipped_thr_K spectra): FBrCl_benzen (both mixtures) and FBrCl_asm
   (mixture_1_1_1), the whole default grid. The FBrCl_asm chlorobenzene spectrum
   was exported on 255 13C rows against 256 in the other files and is resampled
@@ -44,9 +44,13 @@ error bar: minimum to maximum over the same points.
 2D clipped mixture_10_5_1 (-dim 2D_clipped_10_5_1 -K K): mixture_10_5_1 of
   FBrCl_benzen (integrated gt) and FBrCl_asm (the Br:Cl:F = 10:4.04:1 gt above),
   the whole default grid.
-2D clipped FBr (-dim 2D_clipped_FBr, results of run_grid_gt_benzenes_2D_preprocessing.sh on
-  Data/FBr/2D_clipped): one column per max_peak_fraction (0.01 and 0.001), the
-  whole default grid.
+2D clipped FBr (-dim 2D_clipped_FBr, results of run_grid_gt_benzenes_2D.sh on
+  Data/FBr/2D_clipped): max_peak_fraction 0.01 (0.001 is commented out in
+  run_grid_gt_benzenes_2D.sh), the whole default grid.
+
+All 2D clipped results are read from the runs with 13C positions divided by 10
+(-scale_nucl 13C=10, result folders ending in _scale_13C_10), as run by
+run_grid_gt_benzenes_2D.sh.
 
 deconv and constrained differ by at most 0.5 percentage points on these grids, so
 constrained is not plotted separately.
@@ -110,11 +114,11 @@ CONFIGS = {
         datasets={
             "FBrCl_benzen": dict(
                 mixtures={"mixture_10_5_1": "integrated", "mixture_1_1_1": "nominal"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="all grid points"),
             "FBrCl_asm": dict(
                 mixtures={"mixture_1_1_1": "integrated"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, text_loc="upper left",
                 region="mixture_1_1_1, all grid points"),
         }),
@@ -126,11 +130,11 @@ CONFIGS = {
         datasets={
             "FBrCl_benzen": dict(
                 mixtures={"mixture_1_1_1": "nominal"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
             "FBrCl_asm": dict(
                 mixtures={"mixture_1_1_1": "integrated"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
         }),
     # As 2D_clipped_1_1_1, with FBrCl_benzen plotted against both its nominal ground
@@ -144,11 +148,11 @@ CONFIGS = {
             "FBrCl_benzen": dict(
                 gts=[("mixture_1_1_1", "integrated", "mixture_1_1_1_gt_integrated_1D.csv"),
                      ("mixture_1_1_1", "nominal", "mixture_1_1_1_gt.csv")],
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
             "FBrCl_asm": dict(
                 mixtures={"mixture_1_1_1": "integrated"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
         }),
     # As 2D_clipped_1_1_1_gt_compare, integrated ground truths only. {K} is replaced by
@@ -160,11 +164,11 @@ CONFIGS = {
         datasets={
             "FBrCl_benzen": dict(
                 gts=[("mixture_1_1_1", "integrated", "mixture_1_1_1_gt_integrated_1D.csv")],
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
             "FBrCl_asm": dict(
                 mixtures={"mixture_1_1_1": "integrated"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, region="mixture_1_1_1, all grid points"),
         }),
     # FBrCl_asm mixture_10_5_1 against the ground truth Br:Cl:F = 10:4.04:1.
@@ -183,7 +187,7 @@ CONFIGS = {
             f"noise threshold {k}σ": dict(
                 ds="FBrCl_asm", gt="mixture_10_5_1_gt_Br_Cl_F_10_4.04_1.csv",
                 mixtures={"mixture_10_5_1": "integrated"},
-                pattern=f"Results/{{ds}}/2D_clipped_thr_{k}/T2/grid_{{mix}}/cutting_plane/max_peak_0.0_md_0.1_p_1_{{solver}}/grid_{{solver}}.csv",
+                pattern=f"Results/{{ds}}/2D_clipped_thr_{k}/T2/grid_{{mix}}/cutting_plane/max_peak_0.0_md_0.1_p_1_{{solver}}_scale_13C_10/grid_{{solver}}.csv",
                 min_trash=None, text_loc="upper left", region="all grid points")
             for k in (4, 5, 6)
         }),
@@ -198,11 +202,11 @@ CONFIGS = {
         datasets={
             "FBrCl_benzen": dict(
                 mixtures={"mixture_10_5_1": "integrated"},
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, text_loc="upper left", region="mixture_10_5_1, all grid points"),
             "FBrCl_asm": dict(
                 gts=[("mixture_10_5_1", "integrated", "mixture_10_5_1_gt_Br_Cl_F_10_4.04_1.csv")],
-                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}/grid_{solver}.csv",
+                pattern="Results/{ds}/2D_clipped_thr_{K}/T2/grid_{mix}/cutting_plane/max_peak_0.0_md_0.1_p_1_{solver}_scale_13C_10/grid_{solver}.csv",
                 min_trash=None, text_loc="upper left", region="mixture_10_5_1, all grid points"),
         }),
     # Columns are max_peak_fraction settings of one dataset; "ds" names the dataset.
@@ -212,9 +216,9 @@ CONFIGS = {
         datasets={
             f"FBr, max_peak_fraction {mpf}": dict(
                 ds="FBr", mixtures={"mixture": "integrated"},
-                pattern=f"Results/{{ds}}/2D_clipped/T2/grid_{{mix}}/cutting_plane/max_peak_{mpf}_md_0.1_p_1_{{solver}}/grid_{{solver}}.csv",
+                pattern=f"Results/{{ds}}/2D_clipped/T2/grid_{{mix}}/cutting_plane/max_peak_{mpf}_md_0.1_p_1_{{solver}}_scale_13C_10/grid_{{solver}}.csv",
                 min_trash=None, text_loc="upper left", region=f"all grid points, {signal} of the signal")
-            for mpf, signal in (("0.01", "87–90%"), ("0.001", "96%"))
+            for mpf, signal in (("0.01", "87–90%"),)
         }),
 }
 # Categorical colours validated for all pairs (light surface); decoy components share a neutral grey.
