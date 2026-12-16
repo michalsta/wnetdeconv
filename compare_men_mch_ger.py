@@ -25,7 +25,20 @@ Ground truth (Data/MEN_MCH_GER, see gt_molar.md):
 The solvers return fractions of the positive HSQC signal; no conversion to
 molar fractions is applied.
 
-Grid points where all three proportions are exactly 1/3 are dropped: there the
+Grid points where the trash costs leave no room for transport are dropped. A
+mixture unit and a component unit are matched over a distance d only if that is
+cheaper than discarding both: d < min(C_exp, C_theo) for deconv and constrained
+(unmatched mixture and component mass annihilate at the smaller trash cost), and
+d < C_exp + C_theo for magnetstein (independent trash, both sides charged). The
+smallest non-zero distance on these grids is one 1H step, 0.0078273 ppm (also with
+13C positions divided by 10: one 13C step is then 0.0098). Below that reach only
+peaks at exactly the same position can be matched, the rest is discarded, and the
+proportions are barely constrained by the data (e.g. deconv at C_exp = C_theo =
+0.005 keeps a near-uniform vector summing to 0.69 for R1-III). -min_reach_steps
+sets the threshold in 1H steps (default 1; 0 keeps every point). The count of
+dropped points is printed.
+
+Grid points where all three proportions are exactly 1/3 are also dropped: there the
 objective does not depend on the proportions and the solver returns its start
 point (constrained on R1-II and R1-III, trash cost 0.005 on either axis). Their
 number is printed. Result files with fewer rows than their grid are reported
@@ -59,6 +72,8 @@ COMPONENTS = ["geraniol", "menthol", "transmethylcyclohexanol"]
 RATIOS = ["R1", "R2", "R3"]
 SERIES = ["I", "II", "III"]
 KEY = ["scale", "proc", "mpf", "solver", "grid"]
+# Smallest non-zero distance between grid positions (one 1H step, ppm), see DATA_SUMMARY.md.
+STEP_1H = 0.0078273
 
 CONFIG_RE = re.compile(
     r"max_peak_(?P<mpf>[^_]+)_md_(?P<md>[^_]+)_p_(?P<p>\d+)_(?P<solver>deconv|constrained|magnetstein)"
@@ -93,10 +108,17 @@ def scale_label(tag):
     return ",".join(p.replace("_", "=", 1) for p in parts) or "none"
 
 
-def load(mixtures, gt_kind, proc=None, scale=None, verbose=True):
+def transport_reach(solver, c_exp, c_theo):
+    """Largest distance over which matching a mixture and a component unit beats discarding both."""
+    if solver == "magnetstein":
+        return c_exp + c_theo
+    return np.minimum(c_exp, c_theo)
+
+
+def load(mixtures, gt_kind, proc=None, scale=None, min_reach_steps=1.0, verbose=True):
     """All grid points of the given mixtures, with their L1 distance to the ground truth."""
     gts = {m: read_gt(m, gt_kind) for m in mixtures}
-    frames, n_start = [], 0
+    frames, n_start, n_reach = [], 0, 0
     for path in sorted(glob(str(RESULTS / f"{CROP}_*/T2/grid_mixture_*/cutting_plane/*/grid_*.csv"))):
         cfg = parse_path(path)
         if cfg["mixture"] not in gts or (proc and cfg["proc"] != proc) or (scale and cfg["scale"] != scale):
@@ -107,6 +129,10 @@ def load(mixtures, gt_kind, proc=None, scale=None, verbose=True):
         if len(df) != cfg["expected_rows"]:
             print(f"skipped, incomplete ({len(df)} of {cfg['expected_rows']} rows): {path}")
             continue
+        reach = transport_reach(cfg["solver"], df.experimental_trash_cost, df.theoretical_trash_cost)
+        no_reach = (reach < min_reach_steps * STEP_1H - 1e-12).to_numpy()
+        n_reach += int(no_reach.sum())
+        df = df[~no_reach].reset_index(drop=True)
         x = df[COMPONENTS].to_numpy(float)
         start = np.all(np.abs(x - 1 / 3) < 1e-6, axis=1)
         n_start += int(start.sum())
@@ -125,7 +151,7 @@ def load(mixtures, gt_kind, proc=None, scale=None, verbose=True):
     a = pd.concat(frames, ignore_index=True)
     if verbose:
         print(f"grid points: {len(a)}, uncertified: {(~a.certified).sum()}, "
-              f"dropped start points (all 1/3): {n_start}, "
+              f"dropped below transport reach: {n_reach}, start points (all 1/3): {n_start}, "
               f"raw sum of proportions: {a['sum'].min():.4f}-{a['sum'].max():.4f} "
               f"({(a['sum'] < 0.999).sum()} points below 0.999, normalised)")
     return a, gts
@@ -168,6 +194,9 @@ def main():
     parser.add_argument("-gt", choices=["integrated", "molar"], default="integrated",
                         help="ground truth (default integrated; available for series I only)")
     parser.add_argument("-series", choices=SERIES, default="I", help="solvent series (default I)")
+    parser.add_argument("-min_reach_steps", type=float, default=1.0,
+                        help="drop grid points whose transport reach is below this many 1H grid "
+                             "steps (default 1; 0 keeps all points)")
     parser.add_argument("-scale", default=None,
                         help="only this position scaling: 13C=10 or none (default: both)")
     parser.add_argument("-proc", default=None,
@@ -178,7 +207,7 @@ def main():
     if missing:
         raise SystemExit(f"no ground truth file: {', '.join(missing)}")
 
-    a, gts = load(mixtures, args.gt, args.proc, args.scale)
+    a, gts = load(mixtures, args.gt, args.proc, args.scale, args.min_reach_steps)
     t = summarise(a, mixtures)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
