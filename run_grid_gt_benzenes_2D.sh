@@ -39,9 +39,13 @@
 #     cut for both, so they stay comparable:
 #       FBr: 0.01 (1116-2095 points per file, 87-90% of the signal). At 0.001
 #            every file keeps 96% of its signal (4908-8011 points), but no grid
-#            point finished within 5 minutes; that run is in block 5 below,
+#            point finished within 5 minutes; that run is in block 6 below,
 #            commented out. At 0 the files have 46-117k points.
-#       FBrCl_benzen, FBrCl_asm: 0 (31-36k points per file, slow).
+#       FBrCl_benzen, FBrCl_asm: 0.01 (block 4). Points and share of the positive
+#            signal kept per file, over both folders: FBrCl_benzen 1895-8313
+#            points, 51-74%; FBrCl_asm 3517-9631 points, 61-80%. Without a cut
+#            (mpf 0, block 5, commented out) the files have 31-36k points and
+#            the grids are much slower; at 0.001 they still keep 23-32k points.
 #   - 2D_baseline_min: every grid point is kept (FBr 233603, FBrCl_benzen 65279,
 #     FBrCl_asm 65535 points per file) and sits on a positive pedestal, whose
 #     median is 2.6-15% of the file's maximum. The cut must clear the pedestal
@@ -106,9 +110,9 @@ asm () {
     done
 }
 
-# Cheapest grids first (a few hundred to a few thousand points per spectrum); the
-# full-resolution FBrCl grids (mpf 0 on 2D_clipped and 2D_baseline_median) run
-# last, so they can be stopped without holding up the rest.
+# Cheapest grids first (a few hundred to a few thousand points per spectrum). The
+# full-resolution FBrCl grids (mpf 0 on 2D_clipped and 2D_baseline_median, block 5)
+# and FBr at mpf 0.001 (block 6) come last and are commented out.
 
 # # 1. Noise-thresholded spectra.
 # for s in $SOLVERS
