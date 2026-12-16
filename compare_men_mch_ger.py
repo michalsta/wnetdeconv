@@ -35,6 +35,10 @@ Usage:
   python compare_men_mch_ger.py                       # series I vs integrated gt
   python compare_men_mch_ger.py -gt molar -series II
   python compare_men_mch_ger.py -gt molar -series III -proc clipped_thr_5
+  python compare_men_mch_ger.py -scale none      # unscaled 13C axis only
+
+The scale column is the position scaling of the run (-scale_nucl of
+run_grid_gt.py): 13C=10 (13C positions divided by 10) or none.
 """
 
 import argparse
@@ -54,7 +58,7 @@ CROP = "2D_1H(0,140)_13C(0,8)"
 COMPONENTS = ["geraniol", "menthol", "transmethylcyclohexanol"]
 RATIOS = ["R1", "R2", "R3"]
 SERIES = ["I", "II", "III"]
-KEY = ["proc", "mpf", "solver", "grid"]
+KEY = ["scale", "proc", "mpf", "solver", "grid"]
 
 CONFIG_RE = re.compile(
     r"max_peak_(?P<mpf>[^_]+)_md_(?P<md>[^_]+)_p_(?P<p>\d+)_(?P<solver>deconv|constrained|magnetstein)"
@@ -79,17 +83,23 @@ def parse_path(path):
     grid = m["grid"] or "0.1"
     return dict(proc=p.parents[4].name.removeprefix(f"{CROP}_"),
                 mixture=p.parents[2].name.removeprefix("grid_mixture_"),
-                mpf=m["mpf"], md=m["md"], solver=m["solver"], grid=grid,
+                mpf=m["mpf"], md=m["md"], solver=m["solver"], grid=grid, scale=scale_label(m["scale"]),
                 expected_rows=len(grid_values(None if m["grid"] is None else float(grid))) ** 2)
 
 
-def load(mixtures, gt_kind, proc=None, verbose=True):
+def scale_label(tag):
+    """'_scale_13C_10' -> '13C=10'; '' -> 'none' (several scalings joined by ',')."""
+    parts = tag.split("_scale_")[1:]
+    return ",".join(p.replace("_", "=", 1) for p in parts) or "none"
+
+
+def load(mixtures, gt_kind, proc=None, scale=None, verbose=True):
     """All grid points of the given mixtures, with their L1 distance to the ground truth."""
     gts = {m: read_gt(m, gt_kind) for m in mixtures}
     frames, n_start = [], 0
     for path in sorted(glob(str(RESULTS / f"{CROP}_*/T2/grid_mixture_*/cutting_plane/*/grid_*.csv"))):
         cfg = parse_path(path)
-        if cfg["mixture"] not in gts or (proc and cfg["proc"] != proc):
+        if cfg["mixture"] not in gts or (proc and cfg["proc"] != proc) or (scale and cfg["scale"] != scale):
             continue
         df = pd.read_csv(path)
         if list(df.columns[2:2 + len(COMPONENTS)]) != COMPONENTS:
@@ -107,7 +117,7 @@ def load(mixtures, gt_kind, proc=None, verbose=True):
         df[COMPONENTS] = w
         df["L1"] = np.abs(w - gts[cfg["mixture"]]).sum(axis=1)
         df["certified"] = df.message.str.contains("certified=True")
-        for k in ("proc", "mixture", "mpf", "solver", "grid"):
+        for k in ("scale", "proc", "mixture", "mpf", "solver", "grid"):
             df[k] = cfg[k]
         frames.append(df)
     if not frames:
@@ -158,6 +168,8 @@ def main():
     parser.add_argument("-gt", choices=["integrated", "molar"], default="integrated",
                         help="ground truth (default integrated; available for series I only)")
     parser.add_argument("-series", choices=SERIES, default="I", help="solvent series (default I)")
+    parser.add_argument("-scale", default=None,
+                        help="only this position scaling: 13C=10 or none (default: both)")
     parser.add_argument("-proc", default=None,
                         help="only this processing, e.g. clipped_thr_5 (default: all)")
     args = parser.parse_args()
@@ -166,7 +178,7 @@ def main():
     if missing:
         raise SystemExit(f"no ground truth file: {', '.join(missing)}")
 
-    a, gts = load(mixtures, args.gt, args.proc)
+    a, gts = load(mixtures, args.gt, args.proc, args.scale)
     t = summarise(a, mixtures)
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
@@ -176,7 +188,7 @@ def main():
     for solver in sorted(t.solver.unique()):
         best = t[t.solver == solver].iloc[0]
         pair = tuple(map(float, best["shared (exp,theo)"].strip("()").split(",")))
-        print(f"{solver}: best configuration {best.proc}, mpf {best.mpf}, grid {best.grid}, "
+        print(f"{solver}: best configuration scale {best.scale}, {best.proc}, mpf {best.mpf}, grid {best.grid}, "
               f"shared trash costs {best['shared (exp,theo)']}")
         for m, r in estimates_at(a, best, pair, mixtures).items():
             print(f"   {m:7s} est {np.round(r[COMPONENTS].to_numpy(float), 3)}  "

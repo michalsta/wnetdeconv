@@ -22,6 +22,11 @@ Usage:
   python plot_men_mch_ger_parity.py -grid 0.2                    # clipped_thr_5, grid 0.005-0.2, md 0.2
   python plot_men_mch_ger_parity.py -proc clipped -mpf 0.05
   python plot_men_mch_ger_parity.py -solvers deconv constrained magnetstein
+  python plot_men_mch_ger_parity.py -scale none                  # results of SCALE=none runs
+
+-scale selects the position scaling of the runs (-scale_nucl of run_grid_gt.py):
+13C=10 (default; 13C positions divided by 10) or none. Figures of unscaled runs
+get the suffix _scale_none.
 """
 
 import argparse
@@ -52,18 +57,23 @@ SERIES = {"I": "series I (CDCl₃)", "II": "series II (CDCl₃:toluene-d₈ ≈ 
 SOLVER_LABELS = {"deconv": "deconv", "constrained": "constrained", "magnetstein": "magnetstein"}
 
 
-def result_path(proc, mpf, solver, mixture, grid):
+# Results-folder suffix and title text of each position scaling.
+SCALE_TAGS = {"13C=10": "_scale_13C_10", "none": ""}
+SCALE_TEXT = {"13C=10": "13C positions ÷ 10", "none": "13C positions unscaled"}
+
+
+def result_path(proc, mpf, solver, mixture, grid, scale):
     md = "0.2" if grid == "0.2" else "0.1"
     tag = "_grid_0.2" if grid == "0.2" else ""
     pattern = (f"Results/MEN_MCH_GER/{CROP}_{proc}/T2/grid_mixture_{mixture}/cutting_plane/"
-               f"max_peak_{mpf}_md_{md}_p_1_{solver}_scale_13C_10{tag}/grid_{solver}.csv")
+               f"max_peak_{mpf}_md_{md}_p_1_{solver}{SCALE_TAGS[scale]}{tag}/grid_{solver}.csv")
     paths = glob(pattern.replace("[", "[[]"))
     if len(paths) != 1:
         raise SystemExit(f"expected one result file for {pattern}, found {len(paths)}")
     return paths[0]
 
 
-def collect(proc, mpf, solvers, grid):
+def collect(proc, mpf, solvers, grid, scale):
     rows = []
     for series in SERIES:
         for r in MIX_MARKERS:
@@ -73,7 +83,7 @@ def collect(proc, mpf, solvers, grid):
             if os.path.exists(integrated):
                 gts.append(("integrated", integrated))
             for solver in solvers:
-                path = result_path(proc, mpf, solver, mixture, grid)
+                path = result_path(proc, mpf, solver, mixture, grid, scale)
                 df = pd.read_csv(path)
                 if list(df.columns[2:2 + len(COMPONENTS)]) != COMPONENTS:
                     raise SystemExit(f"{path}: component columns do not match {COMPONENTS}")
@@ -165,20 +175,25 @@ def main():
     parser.add_argument("-grid", default="0.1", choices=["0.1", "0.2"],
                         help="trash-cost grid: 0.1 (0.005-0.1, md 0.1) or 0.2 (0.005-0.2, md 0.2; "
                              "clipped_thr_5 only)")
+    parser.add_argument("-scale", default="13C=10", choices=list(SCALE_TAGS),
+                        help="position scaling of the runs: 13C=10 (default) or none")
     parser.add_argument("-solvers", nargs="+", default=["deconv", "magnetstein"],
                         choices=list(SOLVER_LABELS), help="rows of the figure (default deconv magnetstein)")
     args = parser.parse_args()
     mpf = args.mpf or ("0.0" if args.proc == "clipped_thr_5" else "0.1")
 
-    df = collect(args.proc, mpf, args.solvers, args.grid)
+    df = collect(args.proc, mpf, args.solvers, args.grid, args.scale)
     grid_text = "0.005–0.2, max_distance 0.2" if args.grid == "0.2" else "0.005–0.1, max_distance 0.1"
     n_points = 1600 if args.grid == "0.2" else 400
     region = f"all {n_points} grid points (trash costs {grid_text})"
-    title = (f"MEN_MCH_GER 2D HSQC deconvolution ({args.proc}, max_peak_fraction {mpf}): "
+    title = (f"MEN_MCH_GER 2D HSQC deconvolution ({args.proc}, max_peak_fraction {mpf}, "
+             f"{SCALE_TEXT[args.scale]}): "
              f"estimated vs true proportions")
     name = f"parity_MEN_MCH_GER_{args.proc}_mpf_{mpf}" + ("_grid_0.2" if args.grid == "0.2" else "")
     if args.solvers != ["deconv", "magnetstein"]:
         name += "_" + "_".join(args.solvers)
+    if args.scale != "13C=10":
+        name += f"_scale_{args.scale}"
     out = f"Figures/2D_plots/{name}"
     csv_path = f"Figures/2D_plots/csv/{name}.csv"
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)

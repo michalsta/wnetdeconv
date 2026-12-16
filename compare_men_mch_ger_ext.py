@@ -15,6 +15,7 @@ Usage:
   python compare_men_mch_ger_ext.py
   python compare_men_mch_ger_ext.py -grid 0.1
   python compare_men_mch_ger_ext.py -gt molar -series II
+  python compare_men_mch_ger_ext.py -scale none
 """
 
 import argparse
@@ -26,6 +27,7 @@ from compare_men_mch_ger import COMPONENTS, RATIOS, SERIES, gt_path, l1_table, l
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("-scale", default="13C=10", help="position scaling: 13C=10 (default) or none")
     parser.add_argument("-proc", default="clipped_thr_5", help="processing (default clipped_thr_5)")
     parser.add_argument("-mpf", default="0.0", help="max_peak_fraction as in the folder name (default 0.0)")
     parser.add_argument("-grid", default="0.2", help="largest trash cost of the grid (default 0.2)")
@@ -38,10 +40,10 @@ def main():
     if missing:
         raise SystemExit(f"no ground truth file: {', '.join(missing)}")
 
-    a, gts = load(mixtures, args.gt, args.proc)
+    a, gts = load(mixtures, args.gt, args.proc, args.scale)
     a = a[(a.mpf == args.mpf) & (a.grid == args.grid)]
     if a.empty:
-        raise SystemExit(f"no results for {args.proc}, mpf {args.mpf}, grid {args.grid}")
+        raise SystemExit(f"no results for scale {args.scale}, {args.proc}, mpf {args.mpf}, grid {args.grid}")
 
     for solver in ("deconv", "constrained", "magnetstein"):
         g = a[a.solver == solver]
