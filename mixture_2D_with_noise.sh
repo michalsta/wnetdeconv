@@ -24,14 +24,18 @@ echo "jobs $JOBS"
 
 # One run per line: dataset, results folder under Results/<dataset>/, processing (-preprocess)
 # and max_peak_fraction. Lines starting with # are skipped.
-# The commented lines are the abs and min-baseline configurations. With noise on the full grid
-# they keep most of the grid after the max_peak_fraction cut at low SNR (2DHSQC abs: 0.7-2.0 M
-# points for SNR 100-2; FBr min: up to 233 k; FBrCl min: up to 65 k), which makes them slow.
+# With noise on the full grid the abs and min-baseline configurations keep most of the grid
+# after the max_peak_fraction cut at low SNR (2DHSQC abs: 0.7-2.0 M points for SNR 100-2;
+# FBr min: up to 233 k; FBrCl min: up to 65 k). They are still fast (2026-12-16: one 2DHSQC abs
+# solve at SNR 2 took 1.9 s and 1.1 GiB; all ten runs x two solvers took under a minute), but
+# each worker holds its own copy, so reduce JOBS if memory is short.
+# 2DHSQC 2D_baseline_median is not listed: its raw mixture is dominated by negative intensities
+# and the full-grid simulation only accepts abs processing for it.
 DATASETS="
-# 2DHSQC 2D_abs abs 0.01
-# FBr 2D_baseline_correction_min min 0.05
-# FBrCl_asm 2D_baseline_correction_min min 0.1
-# FBrCl_benzen 2D_baseline_correction_min min 0.15
+2DHSQC 2D_abs abs 0.01
+FBr 2D_baseline_correction_min min 0.05
+FBrCl_asm 2D_baseline_correction_min min 0.1
+FBrCl_benzen 2D_baseline_correction_min min 0.15
 FBr 2D_baseline_median median 0.05
 FBrCl_asm 2D_baseline_median median 0.1
 FBrCl_benzen 2D_baseline_median median 0.15
