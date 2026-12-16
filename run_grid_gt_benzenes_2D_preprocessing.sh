@@ -11,6 +11,25 @@
 # Data/FBrCl_asm/gt_notes.md), so its comparison with the ground truth is
 # approximate. Run FBrCl_asm mixture_1_1_1 only with ASM_MIXTURES=mixture_1_1_1.
 # Ground-truth files are only printed by run_grid_gt.py, not used in the fit.
+# Ground truth: molar fractions. FBr and FBrCl_benzen/mixture_10_5_1 from
+# integrals of the 1D spectra; FBrCl_benzen/mixture_1_1_1 nominal equal amounts;
+# FBrCl_asm/mixture_1_1_1 from integrals. For these monosubstituted benzenes
+# (5 C-H each) the signal fraction estimated by the solvers equals the molar
+# fraction.
+#
+# Input spectra (preprocess.py):
+#   - 2D_clipped_thr_K (FBrCl_benzen, FBrCl_asm): clip_negative=True,
+#     noise_threshold_sigma=K. The noise is close to Gaussian with nearly the same
+#     sigma in every file of a dataset (FBrCl_benzen 1.70e-3 to 1.93e-3,
+#     FBrCl_asm 1.17e-3 to 1.37e-3), so the K*sigma cut removes a comparable part
+#     of each spectrum.
+#   - 2D_clipped: clip_negative=True without a noise threshold. FBr has no
+#     2D_clipped_thr_K: its grids were thresholded in Mnova, differently per file
+#     (fluorobenzene is 59% exact zeros, so its MAD sigma is 0), so a K*sigma cut
+#     would trim the files by unrelated amounts.
+#   - The FBrCl_asm chlorobenzene spectrum was exported on 255 13C rows against
+#     256 in the other files; it is resampled onto the common 13C axis by
+#     Data/FBrCl_asm/resample_chlorobenzene.py before preprocessing.
 #
 # max_peak_fraction (-mpf) per preprocessing. The cut is relative to each file's
 # maximum; none of these folders contains negative intensities.
@@ -18,8 +37,10 @@
 #   - 2D_clipped and 2D_baseline_median: the two are nearly the same data (FBr
 #     mixture.csv and fluorobenzene.csv are byte-identical in both folders). Same
 #     cut for both, so they stay comparable:
-#       FBr: 0.01 (as in run_grid_gt_benzenes_2D.sh; 1116-2095 points per file,
-#            87-90% of the signal). At 0 the files have 46-117k points.
+#       FBr: 0.01 (1116-2095 points per file, 87-90% of the signal). At 0.001
+#            every file keeps 96% of its signal (4908-8011 points), but no grid
+#            point finished within 5 minutes; that run is in block 5 below,
+#            commented out. At 0 the files have 46-117k points.
 #       FBrCl_benzen, FBrCl_asm: 0 (31-36k points per file, slow).
 #   - 2D_baseline_min: every grid point is kept (FBr 233603, FBrCl_benzen 65279,
 #     FBrCl_asm 65535 points per file) and sits on a positive pedestal, whose
@@ -32,8 +53,12 @@
 #       FBrCl_asm:    0.1 (pedestal median 2.6-5.3%; 236-834 points)
 #     The pedestal is not subtracted: every kept point still carries it.
 #
-# Settings as in run_grid_gt_benzenes_2D.sh: -md 0.1, cutting planes, no
-# -max_trash_sum.
+# -md 0.1, cutting planes. No -max_trash_sum. Unscaled, the FBrCl_benzen and
+# FBrCl_asm 13C steps (0.234-0.235 ppm) are larger than the largest trash cost
+# sum of the grid (0.2), and the FBr 13C step (0.0097 ppm) is smaller than every
+# grid value. With SCALE=13C=10 the FBrCl 13C step becomes 0.0234, inside the
+# range of trash cost sums; whether that makes the network grow abruptly within
+# the grid has not been checked.
 #
 # J: number of worker processes per grid. SOLVERS: solvers to run. SCALE: position
 # scaling of the 2D spectra (passed as -scale_nucl), 'none' or e.g. 13C=10 to divide
@@ -119,3 +144,10 @@ do
         asm $prep 0 $s
     done
 done
+
+# 5. FBr 2D_clipped with max_peak_fraction 0.001 (96% of the signal, 4908-8011
+#    points per spectrum). No grid point finished within 5 minutes.
+# for s in $SOLVERS
+# do
+#     fbr 2D_clipped 0.001 $s
+# done

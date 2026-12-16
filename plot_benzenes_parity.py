@@ -17,7 +17,7 @@ error bar: minimum to maximum over the same points.
     shifted by 0.026-0.042 ppm relative to the components, are partly trashed.
 2D (-dim 2D, results of run_grid_gt.sh on the 2D_baseline_correction_min spectra):
   the whole default grid (0.005-0.1).
-2D clipped (-dim 2D_clipped -K K, results of run_grid_gt_benzenes_2D.sh on the
+2D clipped (-dim 2D_clipped -K K, results of run_grid_gt_benzenes_2D_preprocessing.sh on the
   2D_clipped_thr_K spectra): FBrCl_benzen (both mixtures) and FBrCl_asm
   (mixture_1_1_1), the whole default grid. The FBrCl_asm chlorobenzene spectrum
   was exported on 255 13C rows against 256 in the other files and is resampled
@@ -44,7 +44,7 @@ error bar: minimum to maximum over the same points.
 2D clipped mixture_10_5_1 (-dim 2D_clipped_10_5_1 -K K): mixture_10_5_1 of
   FBrCl_benzen (integrated gt) and FBrCl_asm (the Br:Cl:F = 10:4.04:1 gt above),
   the whole default grid.
-2D clipped FBr (-dim 2D_clipped_FBr, results of run_grid_gt_benzenes_2D.sh on
+2D clipped FBr (-dim 2D_clipped_FBr, results of run_grid_gt_benzenes_2D_preprocessing.sh on
   Data/FBr/2D_clipped): one column per max_peak_fraction (0.01 and 0.001), the
   whole default grid.
 

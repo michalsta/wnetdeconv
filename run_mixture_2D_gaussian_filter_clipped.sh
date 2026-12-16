@@ -17,7 +17,7 @@
 #     that components folder. Rerunning regenerates the same files.
 #
 # max_peak_fraction: 0 for the K*sigma-thresholded datasets; 0.01 for FBr,
-# which has no noise threshold (see run_grid_gt_benzenes_2D.sh; at 0.001 FBr
+# which has no noise threshold (see run_grid_gt_benzenes_2D_preprocessing.sh; at 0.001 FBr
 # grid points take minutes each). Terpenes magnetstein grids skip trash-cost
 # sums above 0.19 (see run_grid_gt_terpenes.sh).
 #
