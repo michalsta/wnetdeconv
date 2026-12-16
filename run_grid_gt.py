@@ -2,7 +2,7 @@ from glob import glob
 import argparse
 import os
 
-from grid_search import add_common_args, dir_path, res_path, solver_type, run_grid, scale_tag
+from grid_search import add_common_args, dir_path, res_path, solver_type, run_grid, scale_tag, grid_values, grid_tag
 from utils import load_2d_spectrum
 
 
@@ -19,6 +19,10 @@ def main():
     parser.add_argument("solver", type=solver_type,
                         help="Which solver to use. Available solvers: deconv, constrained, magnetstein")
     add_common_args(parser)
+    parser.add_argument("-grid_max", type=float, default=None,
+                        help="Largest trash cost of the grid (a multiple of 0.005; default: 0.1, "
+                             "the grid_search.GRID_VALUES). A non-default value is appended to the "
+                             "results folder name.")
     args = parser.parse_args()
 
     print("components_path", args.components_path)
@@ -33,7 +37,7 @@ def main():
 
     method_path = f"T2/grid_{mixture_name}/cutting_plane" if args.ct else f"T2/grid_{mixture_name}"
     folder_path = (f"{args.res_path}/{method_path}/"
-                   f"max_peak_{args.mpf}_md_{args.md}_p_{int(args.p)}_{args.solver}{scale_tag(args.scale_nucl)}")
+                   f"max_peak_{args.mpf}_md_{args.md}_p_{int(args.p)}_{args.solver}{scale_tag(args.scale_nucl)}{grid_tag(args.grid_max)}")
     os.makedirs(folder_path, exist_ok=True)
 
     components = [load_2d_spectrum(path, scale_nucl=args.scale_nucl, max_peak_fraction=args.mpf, verbose=args.v).normalized()
@@ -51,7 +55,8 @@ def main():
 
     run_grid(components, mixture, f"{folder_path}/grid_{args.solver}.csv",
              solver=args.solver, md=args.md, p=args.p, ct=args.ct,
-             n_workers=args.j, fresh=args.fresh, max_trash_sum=args.max_trash_sum)
+             n_workers=args.j, fresh=args.fresh, max_trash_sum=args.max_trash_sum,
+             grid_values=grid_values(args.grid_max))
 
 
 if __name__ == "__main__":

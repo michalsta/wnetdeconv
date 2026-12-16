@@ -23,8 +23,8 @@ import csv
 import os
 import time
 
+GRID_STEP = 0.005
 GRID_VALUES = [i * 5 / 1000 for i in range(1, 21)]
-# GRID_VALUES = [i * 5 / 1000 for i in range(1, 20)] # smaller grid
 SOLVERS = ["deconv", "constrained", "magnetstein"]
 
 # Graceful stop (see the module docstring).
@@ -85,6 +85,24 @@ def scale_tag(scale_nucl):
     "_scale_13C_10" for {"13C": 10}.
     """
     return "".join(f"_scale_{nucl}_{factor:g}" for nucl, factor in sorted(scale_nucl.items()))
+
+
+def grid_values(grid_max=None):
+    """Trash-cost values for both axes of the grid.
+
+    None -> GRID_VALUES (0.005 to 0.1); otherwise GRID_STEP to grid_max in steps of GRID_STEP.
+    """
+    if grid_max is None:
+        return GRID_VALUES
+    n = round(grid_max / GRID_STEP)
+    if n < 1 or abs(n * GRID_STEP - grid_max) > 1e-9:
+        raise SystemExit(f"-grid_max {grid_max} must be a positive multiple of {GRID_STEP}")
+    return [i * 5 / 1000 for i in range(1, n + 1)]
+
+
+def grid_tag(grid_max=None):
+    """Suffix recording a non-default grid in a results folder name: "" or e.g. "_grid_0.2"."""
+    return "" if grid_max is None else f"_grid_{grid_max:g}"
 
 
 def add_scale_nucl_arg(parser):
