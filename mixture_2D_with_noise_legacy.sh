@@ -30,12 +30,13 @@ echo "jobs $JOBS"
 
 # One dataset per line: preprocessed folder under Data/ and Results/, and its max_peak_fraction.
 # Lines starting with # are skipped.
+# 2DHSQC/2D_baseline_median was removed on 2026-12-16: median baseline correction leaves
+# negative intensities in it.
 DATASETS="
 2DHSQC/2D_abs 0.01
 FBr/2D_baseline_correction_min 0.05
 FBrCl_asm/2D_baseline_correction_min 0.1
 FBrCl_benzen/2D_baseline_correction_min 0.15
-2DHSQC/2D_baseline_median 0.01
 FBr/2D_baseline_median 0.05
 FBrCl_asm/2D_baseline_median 0.1
 FBrCl_benzen/2D_baseline_median 0.15

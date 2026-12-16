@@ -29,8 +29,9 @@ echo "jobs $JOBS"
 # FBr min: up to 233 k; FBrCl min: up to 65 k). They are still fast (2026-12-16: one 2DHSQC abs
 # solve at SNR 2 took 1.9 s and 1.1 GiB; all ten runs x two solvers took under a minute), but
 # each worker holds its own copy, so reduce JOBS if memory is short.
-# 2DHSQC 2D_baseline_median is not listed: its raw mixture is dominated by negative intensities
-# and the full-grid simulation only accepts abs processing for it.
+# 2DHSQC has only the abs configuration: its raw mixture is dominated by negative intensities,
+# which the full-grid simulation accepts only with abs processing (the 2D_baseline_median
+# dataset was removed on 2026-12-16 because median baseline correction leaves them in place).
 DATASETS="
 2DHSQC 2D_abs abs 0.01
 FBr 2D_baseline_correction_min min 0.05
