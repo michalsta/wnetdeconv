@@ -72,6 +72,7 @@
 # Runs resume by default: rerunning after a kill skips grid points already in the CSV.
 SCALE=${SCALE:-13C=10}
 SOLVERS=${SOLVERS:-"deconv constrained magnetstein"}
+# SOLVERS=${SOLVERS:-"constrained magnetstein deconv"}
 ASM_MIXTURES=${ASM_MIXTURES:-"mixture_10_5_1 mixture_1_1_1"}
 BENZEN_MIXTURES="mixture_10_5_1 mixture_1_1_1"
 
@@ -142,27 +143,28 @@ asm () {
 #     done
 # done
 
-# 4. FBrCl, clipped and median baseline correction
-for s in $SOLVERS
-do
-    for mpf in 0.01
-    do 
-        asm 2D_clipped $mpf $s
-        asm 2D_baseline_median $mpf $s
-        benzen 2D_clipped $mpf $s
-        benzen 2D_baseline_median $mpf $s
-    done
-done
-
-# 5. FBrCl, clipped and median baseline correction, no cut. Slowest.
+# # 4. FBrCl, clipped and median baseline correction
 # for s in $SOLVERS
 # do
 #     for prep in 2D_clipped 2D_baseline_median
-#     do 
-#         asm $prep 0 $s
-#         # benzen $prep 0 $s
+#     do
+#         for mpf in 0.01
+#         do 
+#             asm $prep $mpf $s
+#             benzen $prep $mpf $s
+#         done
 #     done
 # done
+
+# 5. FBrCl, clipped and median baseline correction, no cut. Slowest.
+for s in constrained magnetstein deconv
+do
+    for prep in 2D_clipped 2D_baseline_median
+    do 
+        asm $prep 0 $s
+        benzen $prep 0 $s
+    done
+done
 
 # 6. FBr 2D_clipped with max_peak_fraction 0.001 (96% of the signal, 4908-8011
 #    points per spectrum). No grid point finished within 5 minutes.
