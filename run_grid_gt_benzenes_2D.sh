@@ -6,10 +6,11 @@
 #   FBrCl_asm:    2D_baseline_median, 2D_baseline_min, 2D_clipped, 2D_clipped_thr_{4,5,6}
 #
 # Mixtures: FBr mixture; FBrCl_benzen and FBrCl_asm mixture_10_5_1 and
-# mixture_1_1_1. The FBrCl_asm mixture_10_5_1 ground truth is the prepared ratio
-# F:Br:Cl = 10:4.04:1 of unknown basis (moles, mass or volume; see
-# Data/FBrCl_asm/gt_notes.md), so its comparison with the ground truth is
-# approximate. Run FBrCl_asm mixture_1_1_1 only with ASM_MIXTURES=mixture_1_1_1.
+# mixture_1_1_1. The FBrCl_asm mixture_10_5_1 ground truth is the nominal molar
+# ratio of the prepared mixture, Br:Cl:F = 10:5:1, not measured; the earlier
+# reading of the 1D integrals (Br:Cl:F = 4.04:1:10, Data/FBrCl_asm/gt_notes.md)
+# is kept as mixture_10_5_1_gt_Br_Cl_F_4.04_1_10.csv and not used.
+# Run FBrCl_asm mixture_1_1_1 only with ASM_MIXTURES=mixture_1_1_1.
 # Ground-truth files are only printed by run_grid_gt.py, not used in the fit.
 # Ground truth: molar fractions. FBr and FBrCl_benzen/mixture_10_5_1 from
 # integrals of the 1D spectra; FBrCl_benzen/mixture_1_1_1 nominal equal amounts;
