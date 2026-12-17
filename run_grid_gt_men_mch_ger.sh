@@ -48,10 +48,11 @@
 # Single grid points take < 0.5 s on these inputs (largest: 64,173 mixture
 # points), so a full 400-point grid takes minutes.
 #
-# Extended grid (PART=extended): clipped_thr_5 only, trash costs 0.005-0.2
-# (-grid_max 0.2, 40 x 40 points) and -md 0.2, because on the 0.005-0.1 grid the
-# best point against the integrated ground truth of R1-I and R2-I lay on the
-# 0.1 boundary. Results go to folders ending in _grid_0.2.
+# Extended grid (PART=extended): trash costs 0.005-0.2 (-grid_max 0.2, 40 x 40
+# points) and -md 0.2, because on the 0.005-0.1 grid the best point against the
+# integrated ground truth of R1-I and R2-I lay on the 0.1 boundary. Run for
+# clipped_thr_5 (max_peak_fraction 0) and for clipped and baseline_median
+# (max_peak_fraction 0.1 and 0.05). Results go to folders ending in _grid_0.2.
 # PART=main runs the 0.005-0.1 grids only, PART=extended the extended ones only,
 # PART=all (default) both.
 #
@@ -115,6 +116,16 @@ do
     for m in $MIXTURES
     do
         run clipped_thr_5 0 $s $m $MD_EXT "-grid_max 0.2"
+    done
+    for p in clipped baseline_median
+    do
+        for f in 0.1 0.05
+        do
+            for m in $MIXTURES
+            do
+                run $p $f $s $m $MD_EXT "-grid_max 0.2"
+            done
+        done
     done
 done
 fi
