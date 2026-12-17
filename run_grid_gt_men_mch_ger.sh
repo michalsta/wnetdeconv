@@ -21,6 +21,9 @@
 #       >= 3 sigma.
 #     0.05: 160-877 points per component, 854-3201 per mixture except R1-II
 #       (64,173) and R1-III (52,422), which are then mostly noise.
+#     0.01 is not run: 1 sigma or less, it keeps 216-326k points per component
+#       and 243k for R1-I, mostly noise. Unscaled, single R1-I grid points took
+#       268-356 s, and 10 of the first 13 had not finished after 15 minutes.
 #   The two processings differ by a baseline of ~1e-6, so they give nearly the
 #   same point sets at a given max_peak_fraction.
 #

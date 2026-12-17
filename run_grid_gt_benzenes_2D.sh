@@ -41,11 +41,12 @@
 #            every file keeps 96% of its signal (4908-8011 points), but no grid
 #            point finished within 5 minutes; that run is in block 6 below,
 #            commented out. At 0 the files have 46-117k points.
-#       FBrCl_benzen, FBrCl_asm: 0.01 (block 4). Points and share of the positive
-#            signal kept per file, over both folders: FBrCl_benzen 1895-8313
-#            points, 51-74%; FBrCl_asm 3517-9631 points, 61-80%. Without a cut
-#            (mpf 0, block 5, commented out) the files have 31-36k points and
-#            the grids are much slower; at 0.001 they still keep 23-32k points.
+#       FBrCl_benzen, FBrCl_asm: 0 (block 5) and 0.01 (block 4). Without a cut
+#            the files have 31-36k points and the grids are much slower; at
+#            0.001 they still keep 23-32k points. At 0.01 the points and share
+#            of the positive signal kept per file, over both folders, are
+#            FBrCl_benzen 1895-8313 points, 51-74%; FBrCl_asm 3517-9631
+#            points, 61-80%.
 #   - 2D_baseline_min: every grid point is kept (FBr 233603, FBrCl_benzen 65279,
 #     FBrCl_asm 65535 points per file) and sits on a positive pedestal, whose
 #     median is 2.6-15% of the file's maximum. The cut must clear the pedestal
@@ -64,7 +65,8 @@
 # range of trash cost sums; whether that makes the network grow abruptly within
 # the grid has not been checked.
 #
-# J: number of worker processes per grid. SOLVERS: solvers to run. SCALE: position
+# J: number of worker processes per grid. SOLVERS: solvers to run (blocks 1-4 and
+# 6; block 5 runs constrained, magnetstein and deconv regardless). SCALE: position
 # scaling of the 2D spectra (passed as -scale_nucl), 'none' or e.g. 13C=10 to divide
 # the 13C axis by 10; a scaling other than 'none' is appended to the results folder
 # name. Override with e.g.
@@ -111,9 +113,10 @@ asm () {
     done
 }
 
-# Cheapest grids first (a few hundred to a few thousand points per spectrum). The
-# full-resolution FBrCl grids (mpf 0 on 2D_clipped and 2D_baseline_median, block 5)
-# and FBr at mpf 0.001 (block 6) come last and are commented out.
+# Blocks in order of cost, cheapest first (a few hundred to a few thousand points
+# per spectrum). Only block 5 is active: the full-resolution FBrCl grids (mpf 0 on
+# 2D_clipped and 2D_baseline_median, both mixtures of both datasets). Blocks 1-4
+# have been run and are commented out; block 6 (FBr at mpf 0.001) has not been run.
 
 # # 1. Noise-thresholded spectra.
 # for s in $SOLVERS
