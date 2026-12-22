@@ -35,7 +35,7 @@ from wnet.distances import DistanceMetric
 
 from aachmann_templates import build_consensus
 from grid_search import dir_path, res_path, scale_nucl_arg, scale_tag
-from utils import load_hsqc_maxima
+from utils import load_hsqc_maxima, nf_tag
 from wnetdeconv.solver import DeconvSolver
 from wnetdeconv.spectrum import Spectrum
 
@@ -92,6 +92,9 @@ def main():
     parser.add_argument("-templates", default=None,
                         help="instance templates CSV (default: Data/Aachmann_HSQC/residue_templates_instances.csv)")
     parser.add_argument("-mpf", type=float, default=0.05, help="maxima above max * mpf (default 0.05)")
+    parser.add_argument("-noise_floor", type=float, default=None,
+                        help="also require maxima > noise_floor * noise sigma (robust MAD estimate); "
+                             "default: off")
     parser.add_argument("-md", type=float, default=0.03, help="max_distance (default 0.03)")
     parser.add_argument("-mtd", type=float, default=0.1, help="experimental trash cost (default 0.1)")
     parser.add_argument("-mtd_th", type=float, default=0.1, help="theoretical trash cost (default 0.1)")
@@ -116,7 +119,8 @@ def main():
         if not os.path.exists(matrix):
             matrix = os.path.join(args.data_path, f"{k}_exp10exp10.csv")
         emp = load_hsqc_maxima(matrix, scale_nucl=args.scale_nucl,
-                               max_peak_fraction=args.mpf).normalized()
+                               max_peak_fraction=args.mpf,
+                               noise_floor=args.noise_floor).normalized()
 
         solver = DeconvSolver(empirical_spectrum=emp, theoretical_spectra=templates,
                               distance=DistanceMetric.LINF, p=args.p, max_distance=args.md,
@@ -142,7 +146,7 @@ def main():
                 assigned=key in own_keys, group=groups.get(key, key),
                 sum_w=total, explained=explained, n_maxima=n_emp, n_templates=len(keys),
                 cost=float(result.fun), success=bool(result.success), message=str(result.message),
-                mpf=args.mpf, md=args.md, mtd=args.mtd, mtd_th=args.mtd_th, p=args.p))
+                mpf=args.mpf, noise_floor=args.noise_floor, md=args.md, mtd=args.mtd, mtd_th=args.mtd_th, p=args.p))
 
         # Maxima belonging to each of k's residues: within md (L-inf) of an assigned position.
         pos = emp.positions
@@ -168,7 +172,7 @@ def main():
     processing = os.path.basename(os.path.normpath(args.data_path))
     out_dir = os.path.join(args.res_path, processing)
     os.makedirs(out_dir, exist_ok=True)
-    stem = os.path.join(out_dir, f"leave_one_out_mpf_{args.mpf}_md_{args.md}_mtd_{args.mtd}_"
+    stem = os.path.join(out_dir, f"leave_one_out_mpf_{args.mpf}{nf_tag(args.noise_floor)}_md_{args.md}_mtd_{args.mtd}_"
                                  f"mtdth_{args.mtd_th}_p_{int(args.p)}{scale_tag(args.scale_nucl)}")
     pd.DataFrame(weight_rows).to_csv(stem + "_weights.csv", index=False)
     pd.DataFrame(residue_rows).to_csv(stem + "_residues.csv", index=False)

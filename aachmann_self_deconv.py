@@ -41,7 +41,7 @@ from wnet.distances import DistanceMetric
 
 from aachmann_templates import load_residue_templates
 from grid_search import dir_path, res_path, scale_nucl_arg, scale_tag
-from utils import load_hsqc_matrix, load_hsqc_maxima
+from utils import load_hsqc_matrix, load_hsqc_maxima, nf_tag
 from wnetdeconv.solver import DeconvSolver
 
 SPECTRA = ["5_di", "10_di", "3_tri", "4_tri", "8_tri", "2_tetra", "7_tetra",
@@ -71,6 +71,9 @@ def main():
     parser.add_argument("-mtd", type=float, default=0.1, help="experimental trash cost (default 0.1)")
     parser.add_argument("-mtd_th", type=float, default=0.1, help="theoretical trash cost (default 0.1)")
     parser.add_argument("-p", type=float, default=1.0, help="Wasserstein order (default 1.0)")
+    parser.add_argument("-noise_floor", type=float, default=None,
+                        help="also require intensity > noise_floor * noise sigma (robust MAD "
+                             "estimate); default: off")
     parser.add_argument("-exclude_flags", nargs="*", default=[],
                         help="drop template points with these flags, e.g. uncertain manual")
     parser.add_argument("-spectra", nargs="+", default=SPECTRA,
@@ -110,7 +113,8 @@ def main():
             templates = [t.normalized() for t in load_residue_templates(
                 consensus_path, args.scale_nucl, ids)]
         load = load_hsqc_maxima if args.empirical == "maxima" else load_hsqc_matrix
-        empirical = load(matrix, scale_nucl=args.scale_nucl, max_peak_fraction=args.mpf).normalized()
+        empirical = load(matrix, scale_nucl=args.scale_nucl, max_peak_fraction=args.mpf,
+                         noise_floor=args.noise_floor).normalized()
         solver = DeconvSolver(empirical_spectrum=empirical, theoretical_spectra=templates,
                               distance=DistanceMetric.LINF, p=args.p, max_distance=args.md,
                               experimental_trash_cost=args.mtd, theoretical_trash_cost=args.mtd_th)
@@ -137,7 +141,7 @@ def main():
                              sum_w=total, n_points=len(empirical.intensities),
                              cost=float(result.fun), success=bool(result.success),
                              message=str(result.message), optimization_time=elapsed,
-                             mpf=args.mpf, md=args.md, mtd=args.mtd, mtd_th=args.mtd_th, p=args.p,
+                             mpf=args.mpf, noise_floor=args.noise_floor, md=args.md, mtd=args.mtd, mtd_th=args.mtd_th, p=args.p,
                              exclude_flags=";".join(args.exclude_flags),
                              empirical=args.empirical))
 
@@ -148,7 +152,7 @@ def main():
     prefix = "self_deconv" if args.library == "own" else "consensus_deconv"
     if args.empirical == "maxima":
         prefix += "_maxima"
-    out = os.path.join(out_dir, f"{prefix}_mpf_{args.mpf}_md_{args.md}_mtd_{args.mtd}_"
+    out = os.path.join(out_dir, f"{prefix}_mpf_{args.mpf}{nf_tag(args.noise_floor)}_md_{args.md}_mtd_{args.mtd}_"
                                 f"mtdth_{args.mtd_th}_p_{int(args.p)}{scale_tag(args.scale_nucl)}{excl}.csv")
     pd.DataFrame(rows).to_csv(out, index=False)
     print("\nResults written to", out)

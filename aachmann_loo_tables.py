@@ -1,8 +1,9 @@
 """Draw PNG tables summarising the leave-one-out results (aachmann_leave_one_out.py).
 
-Reads Results/Aachmann/<processing>/leave_one_out_..._{weights,residues}.csv for the standard
+Reads Results/Aachmann/<processing>/leave_one_out_mpf_0.05[_nf_<k>]_..._{weights,residues}.csv
+(by default the runs with a noise floor of 8 sigma; -noise_floor none for the runs without) for the standard
 and weighted_exp10exp10 processings and writes to <output_dir> (default
-Results/Aachmann/leave_one_out_tables):
+Results/Aachmann/leave_one_out_tables_nf_<k>, or Results/Aachmann/leave_one_out_tables_no_noise_floor):
 
   loo_summary.png              per spectrum: residues without a template, share of weight on
                                own residues (incl. near-duplicates), explained mass, sum(w)
@@ -14,10 +15,10 @@ Results/Aachmann/leave_one_out_tables):
 
 Numeric cells are shaded on one blue scale from 0 (white) to 1 (dark blue).
 
-Usage: python aachmann_loo_tables.py [results_dir] [output_dir]
+Usage: python aachmann_loo_tables.py [results_dir] [output_dir] [-noise_floor 8|none]
 """
+import argparse
 import os
-import sys
 import textwrap
 
 import matplotlib
@@ -27,8 +28,11 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 
+from utils import nf_tag
+
 PROCESSINGS = {"Aachmann_HSQC": "standard", "weighted_exp10exp10": "weighted"}
-STEM = "leave_one_out_mpf_0.05_md_0.03_mtd_0.1_mtdth_{}_p_1_scale_13C_10_{}.csv"
+STEM = "leave_one_out_mpf_0.05{}_md_0.03_mtd_0.1_mtdth_{}_p_1_scale_13C_10_{}.csv"
+NOISE_FLOOR = 8.0   # set from the command line in main()
 SPECTRA = ["5_di", "10_di", "3_tri", "4_tri", "8_tri", "2_tetra", "7_tetra",
            "1_tetra_tetra", "6_mono", "9_tetra_tetra_mono"]
 
@@ -40,10 +44,14 @@ HEADER_BG = "#efefef"
 GRID = "#d0d0d0"
 
 
+def floor_text():
+    return "no noise floor" if NOISE_FLOOR is None else f"noise floor {NOISE_FLOOR:g}σ"
+
+
 def load(results_dir, processing, mtd_th):
     base = os.path.join(results_dir, processing)
-    w = pd.read_csv(os.path.join(base, STEM.format(mtd_th, "weights")))
-    r = pd.read_csv(os.path.join(base, STEM.format(mtd_th, "residues")))
+    w = pd.read_csv(os.path.join(base, STEM.format(nf_tag(NOISE_FLOOR), mtd_th, "weights")))
+    r = pd.read_csv(os.path.join(base, STEM.format(nf_tag(NOISE_FLOOR), mtd_th, "residues")))
     return w, r
 
 
@@ -63,7 +71,12 @@ def draw_table(cells, columns, path, title, note=None, numeric=None, col_widths=
     n_rows, n_cols = len(cells), len(columns)
     col_widths = col_widths or [1.0] * n_cols
     width = sum(col_widths) + 0.3
-    height = (n_rows + 1) * row_height + 0.9 + (0.5 if note else 0)
+    note_lines = []
+    if note:
+        for paragraph in note.split("\n"):
+            note_lines += textwrap.wrap(paragraph, int(width * 15 * 9.5 / fontsize)) or [""]
+    note_height = 0.2 + 0.16 * len(note_lines) * (fontsize - 1.5) / 8 if note else 0
+    height = (n_rows + 1) * row_height + 0.9 + note_height
     fig, ax = plt.subplots(figsize=(width, height), dpi=150)
     ax.set_xlim(0, sum(col_widths))
     ax.set_ylim(n_rows + 1, 0)
@@ -92,12 +105,15 @@ def draw_table(cells, columns, path, title, note=None, numeric=None, col_widths=
                     fontweight=weight)
         ax.plot([0, x[-1]], [y + 1, y + 1], color=GRID, lw=0.5)
     ax.plot([0, x[-1]], [1, 1], color=TEXT_SECONDARY, lw=0.8)
+    title = "\n".join(textwrap.wrap(title, int(width * 12 * 9.5 / fontsize)))
+    if "\n" in title:
+        height += 0.25
+        fig.set_size_inches(width, height)
     fig.suptitle(title, x=0.02, ha="left", fontsize=fontsize + 2, color=TEXT, y=0.995)
     if note:
-        note = "\n".join(textwrap.wrap(note, int(width * 15 * 9.5 / fontsize)))
-        fig.text(0.02, 0.005, note, ha="left", va="bottom", fontsize=fontsize - 1.5,
+        fig.text(0.02, 0.005, "\n".join(note_lines), ha="left", va="bottom", fontsize=fontsize - 1.5,
                  color=TEXT_SECONDARY, wrap=True)
-    fig.tight_layout(rect=(0, (0.45 / height) if note else 0, 1, 0.97))
+    fig.tight_layout(rect=(0, (note_height / height) if note else 0, 1, 0.97))
     fig.savefig(path, facecolor="white")
     plt.close(fig)
     print("wrote", path)
@@ -131,10 +147,18 @@ def summary_table(data, out_dir):
          "explained\nstandard", "explained\nweighted", "Σw\nstandard", "Σw\nweighted",
          "other templates ≥ 0.03 (standard)"],
         os.path.join(out_dir, "loo_summary.png"),
-        "Leave-one-out: each spectrum against the consensus of the other nine (md 0.03, mtd 0.1, mtd_th 0.1)",
-        note="Own share: normalised weight on templates in the same near-duplicate group (within 0.1) as one of the "
-             "spectrum's residues. Explained: fraction of the empirical peak mass transported to templates; the rest "
-             "goes to trash. For 10_di neither residue has a template; its own share is the weight on H (grouped with N).",
+        f"Leave-one-out: each spectrum against the consensus of the other nine (md 0.03, mtd 0.1, mtd_th 0.1, {floor_text()})",
+        note="Own share: the fraction of the fitted weight (weights normalised to sum 1) that lands on the right "
+             "residues. A template counts as right if it is one of the residues assigned to this spectrum on the "
+             "slides, or a near-duplicate of one. Near-duplicates are templates whose positions differ by at most 0.1 "
+             "(1H ppm, 13C ppm / 10) at every ring position: A/A*/9:A/9:E, 9:B/I, 9:F/C, 9:G/F, H/N. The method cannot "
+             "tell them apart, so e.g. A of 7_tetra fitted as 9:E counts as right. 1.00 means no weight on residues that "
+             "are not in the fraction; the rest of the weight went to templates of other residues (last column lists "
+             "those with >= 0.03).\n"
+             "Explained: the fraction of the spectrum's peak mass (normalised maxima intensities) transported to "
+             "templates; the rest goes to trash (unmatched peaks, e.g. residues without a template, unassigned peaks or "
+             "peaks farther than 0.03 from every template point).\n"
+             "10_di: neither M nor N has a template; its own share is the weight on H, a near-duplicate of N.",
         numeric=num, col_widths=[1.6, 1.9, 0.95, 0.95, 0.95, 0.95, 0.8, 0.8, 5.6], row_height=0.42)
 
 
@@ -156,7 +180,7 @@ def missing_table(data, out_dir):
         ["residue", "spectrum", "peak mass", "trashed\nstandard", "trashed\nweighted",
          "main recipient\nstandard", "main recipient\nweighted"],
         os.path.join(out_dir, "loo_missing_residues.png"),
-        "Residues with no template in the leave-one-out library: where their peak mass went",
+        f"Residues with no template in the leave-one-out library: where their peak mass went ({floor_text()})",
         note="Peak mass: normalised intensity of the maxima within 0.03 of the residue's assigned positions (standard "
              "processing). Trashed: fraction of that mass sent to trash. Main recipient: template that received most "
              "of the rest, with the fraction of the residue's mass it took.",
@@ -186,7 +210,7 @@ def attribution_table(data, processing, out_dir):
         ["spectrum", "residue", "template\nin library", "peak mass", "explained", "trashed",
          "top template", "top\nfraction", "top is"],
         os.path.join(out_dir, f"loo_residue_attribution_{PROCESSINGS[processing]}.png"),
-        f"Leave-one-out, {PROCESSINGS[processing]} processing: fate of each residue's peak mass",
+        f"Leave-one-out, {PROCESSINGS[processing]} processing: fate of each residue's peak mass ({floor_text()})",
         note="Peak mass: maxima within 0.03 of the residue's assigned positions; a maximum shared by several residues "
              "is counted for each. 'own': the top template is a residue of this spectrum; 'other': it is not "
              "(often a near-duplicate, e.g. A -> 9:E). Residues in bold have no template in the library.",
@@ -218,7 +242,7 @@ def weight_matrix(data, processing, out_dir):
     draw_table(
         cells, ["spectrum"] + templates,
         os.path.join(out_dir, f"loo_weights_{PROCESSINGS[processing]}.png"),
-        f"Leave-one-out, {PROCESSINGS[processing]} processing: normalised template weights",
+        f"Leave-one-out, {PROCESSINGS[processing]} processing: normalised template weights ({floor_text()})",
         note="Rows: left-out spectrum. Bold: template of one of the spectrum's own residues. '·': template not in the "
              "library (built only from the left-out spectrum). Blank: weight below 0.005. Near-duplicate groups: "
              "A/A*/9:A/9:E, 9:B/I, 9:F/C, 9:G/F, H/N.",
@@ -241,15 +265,28 @@ def mtd_th_table(data, out_dir):
         cells, ["processing", "spectrum", "own share\nmtd_th 0.1", "own share\nmtd_th 1.0",
                 "Σw\nmtd_th 0.1", "Σw\nmtd_th 1.0"],
         os.path.join(out_dir, "loo_mtd_th.png"),
-        "Leave-one-out: spectra whose results change between mtd_th 0.1 and 1.0",
+        f"Leave-one-out: spectra whose results change between mtd_th 0.1 and 1.0 ({floor_text()})",
         note="All other spectra give the same own share and Σw to two decimals.",
         numeric=num, col_widths=[1.1, 1.9, 1.0, 1.0, 0.9, 0.9])
 
 
 def main():
+    global NOISE_FLOOR
     root = os.path.dirname(os.path.abspath(__file__))
-    results_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "Results", "Aachmann")
-    out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(results_dir, "leave_one_out_tables")
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("results_dir", nargs="?", default=os.path.join(root, "Results", "Aachmann"))
+    parser.add_argument("output_dir", nargs="?", default=None,
+                        help="default: <results_dir>/leave_one_out_tables_nf_<k>, or "
+                             "<results_dir>/leave_one_out_tables_no_noise_floor")
+    parser.add_argument("-noise_floor", default="8",
+                        help="noise floor of the runs to tabulate, in sigma; 'none' for the runs "
+                             "without a floor (default 8)")
+    args = parser.parse_args()
+    NOISE_FLOOR = None if args.noise_floor.lower() == "none" else float(args.noise_floor)
+    results_dir = args.results_dir
+    out_dir = args.output_dir or os.path.join(
+        results_dir, "leave_one_out_tables" + ("_no_noise_floor" if NOISE_FLOOR is None else nf_tag(NOISE_FLOOR)))
     os.makedirs(out_dir, exist_ok=True)
     data = {(p, th): load(results_dir, p, th) for p in PROCESSINGS for th in ("0.1", "1.0")}
     summary_table(data, out_dir)
