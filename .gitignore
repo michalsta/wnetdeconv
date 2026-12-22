@@ -226,3 +226,6 @@ _skbuild*/
 # OS / editor files
 .DS_Store
 .vscode/
+
+# Notebooks are kept out of the repository (outputs are tens of MB)
+*.ipynb
