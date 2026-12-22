@@ -264,7 +264,7 @@ def preprocess(data_path, correct_baseline=True, absolute=False, extension=".csv
     Takes absolute values if negative intesities are present if absolute=True. Removes signals with zero intensity.
 
     baseline_method selects the baseline correction used when correct_baseline=True:
-    "min" subtracts the global minimum intensity (results in `_baseline_correction_min` folders);
+    "min" subtracts the global minimum intensity (results in `_baseline_min` folders);
     "median" subtracts the median intensity of the empty regions (see estimate_empty_region_baseline),
     sets negative intensities to zero and removes zero-intensity points (results in `_baseline_median`
     folders, or `_baseline_median_thr_{k}` with noise_threshold_sigma=k).
@@ -333,9 +333,9 @@ def preprocess(data_path, correct_baseline=True, absolute=False, extension=".csv
             os.makedirs(OUT_FOLDER_A)
     elif correct_baseline:
         if os.path.basename(data_path) == "components": 
-            OUT_FOLDER_B = f"{os.path.dirname(data_path)}{filtered_path}_baseline_correction_min/components"
+            OUT_FOLDER_B = f"{os.path.dirname(data_path)}{filtered_path}_baseline_min/components"
         else: 
-            OUT_FOLDER_B = f"{data_path}{filtered_path}_baseline_correction_min"
+            OUT_FOLDER_B = f"{data_path}{filtered_path}_baseline_min"
         if not os.path.exists(OUT_FOLDER_B):
             os.makedirs(OUT_FOLDER_B)
     else: 
@@ -411,15 +411,15 @@ if __name__ == '__main__':
     PATH = "Data/MEN_MCH_GER/2D/components"
     MIX_PATH = "Data/MEN_MCH_GER/2D"
     
-    # crop_spectrum_grid(PATH, bounds_rows=(0, 140), bounds_cols=(0, 8), extension=".csv", v=True)
-    # crop_spectrum_grid(MIX_PATH, bounds_rows=(0, 140), bounds_cols=(0, 8), extension=".csv", v=True)
+    crop_spectrum_grid(PATH, bounds_rows=(0, 140), bounds_cols=(0, 8), extension=".csv", v=True)
+    crop_spectrum_grid(MIX_PATH, bounds_rows=(0, 140), bounds_cols=(0, 8), extension=".csv", v=True)
 
     PATH = "Data/MEN_MCH_GER/2D_1H(0,140)_13C(0,8)/components"
     MIX_PATH = "Data/MEN_MCH_GER/2D_1H(0,140)_13C(0,8)"
 
     for path in [PATH, MIX_PATH]:
-        # preprocess(path, correct_baseline=True, extension=".csv", baseline_method="median")
-        # preprocess(path, correct_baseline=False, extension=".csv", clip_negative=True, noise_threshold_sigma=None)
+        preprocess(path, correct_baseline=True, extension=".csv", baseline_method="median")
+        preprocess(path, correct_baseline=False, extension=".csv", clip_negative=True, noise_threshold_sigma=None)
         preprocess(path, correct_baseline=False, extension=".csv", clip_negative=True, noise_threshold_sigma=5)
 
 

@@ -103,9 +103,43 @@ def read_hsqc_matrix(path):
     return c_ppm, h_ppm, z
 
 
+def hsqc_noise_sigma(z):
+    """Robust noise standard deviation of an HSQC matrix: 1.4826 * MAD of all points.
+
+    Most of an HSQC matrix is baseline, so the median absolute deviation measures the noise
+    and is barely affected by the cross-peaks.
+    """
+    return 1.4826 * float(np.median(np.abs(z - np.median(z))))
+
+
+def hsqc_threshold(z, max_peak_fraction, noise_floor=None):
+    """Intensity threshold max(max_peak_fraction * max, noise_floor * sigma).
+
+    noise_floor is in units of the noise standard deviation (hsqc_noise_sigma); None
+    disables it. In a low signal-to-noise spectrum max_peak_fraction * max can fall inside
+    the noise (in Data/Aachmann_HSQC, 0.05 * max is 1.4-3.2 sigma in 3_tri, 4_tri and 8_tri),
+    and the noise floor then sets the threshold. Where 0.05 * max is well above the noise
+    the floor has no effect.
+    """
+    if not max_peak_fraction or max_peak_fraction <= 0:
+        raise ValueError("max_peak_fraction must be > 0")
+    threshold = z.max() * max_peak_fraction
+    if noise_floor is not None:
+        if noise_floor <= 0:
+            raise ValueError("noise_floor must be > 0 (or None to disable it)")
+        threshold = max(threshold, noise_floor * hsqc_noise_sigma(z))
+    return threshold
+
+
+def nf_tag(noise_floor):
+    """File-name tag for a noise floor: '' when disabled, '_nf_<k>' otherwise."""
+    return "" if noise_floor is None else f"_nf_{noise_floor:g}"
+
+
 def load_hsqc_matrix(path,
                      scale_nucl,
                      max_peak_fraction=0.05,
+                     noise_floor=None,
                      verbose=False,
                      ):
     """Load a dense-matrix HSQC (see read_hsqc_matrix) as a 2D Spectrum, positions (13C, 1H).
@@ -113,6 +147,8 @@ def load_hsqc_matrix(path,
     Every grid point with intensity above max_peak_fraction * max is kept as one point;
     points at or below it, including all negative values, are dropped. max_peak_fraction
     must be > 0, because the matrices carry negative noise and phase artefacts.
+    noise_floor (in units of the noise sigma, see hsqc_threshold) raises the threshold to
+    noise_floor * sigma where that is higher; None (default) disables it.
 
     scale_nucl: as in load_2d_spectrum, e.g. {"13C": 10} divides the 13C positions by 10;
     {} for no scaling. Required: the scaling changes every transport distance.
@@ -124,8 +160,6 @@ def load_hsqc_matrix(path,
     if scale_nucl is None:
         raise TypeError("load_hsqc_matrix: scale_nucl is required; pass {} for no scaling "
                         "or e.g. {'13C': 10} to divide the 13C positions by 10")
-    if not max_peak_fraction or max_peak_fraction <= 0:
-        raise ValueError("load_hsqc_matrix: max_peak_fraction must be > 0")
     unknown = set(scale_nucl) - {"13C", "1H"}
     if unknown:
         raise ValueError(f"load_hsqc_matrix: unknown nuclei in scale_nucl: {sorted(unknown)}")
@@ -133,12 +167,13 @@ def load_hsqc_matrix(path,
     label = os.path.basename(path).split(".")[0]
     c_ppm, h_ppm, z = read_hsqc_matrix(path)
     C, H = np.meshgrid(c_ppm, h_ppm, indexing="ij")
-    keep = z > z.max() * max_peak_fraction
+    threshold = hsqc_threshold(z, max_peak_fraction, noise_floor)
+    keep = z > threshold
     if verbose:
         positive = z[z > 0].sum()
         print(f"{label}\ngrid {z.shape[0]} x {z.shape[1]} (13C x 1H), "
-              f"max {z.max():.4g}, min {z.min():.4g}\n"
-              f"points above max * {max_peak_fraction}: {keep.sum()}, "
+              f"max {z.max():.4g}, min {z.min():.4g}, noise sigma {hsqc_noise_sigma(z):.4g}\n"
+              f"points above {threshold:.4g} (max * {max_peak_fraction}, noise floor {noise_floor}): {keep.sum()}, "
               f"% of positive signal left: {100 * z[keep].sum() / positive:.2f}\n")
 
     positions = np.vstack([C[keep] / scale_nucl.get("13C", 1),
@@ -153,12 +188,14 @@ def load_hsqc_maxima(path,
                      scale_nucl,
                      max_peak_fraction=0.05,
                      size=(5, 5),
+                     noise_floor=None,
                      verbose=False,
                      ):
     """Load a dense-matrix HSQC (see read_hsqc_matrix) as its local maxima, positions (13C, 1H).
 
     A point is kept if it is the maximum of the `size` window (13C points x 1H points)
-    centred on it and above max_peak_fraction * max. Its intensity is the peak height, not
+    centred on it and above max_peak_fraction * max, or above noise_floor * sigma where that
+    is higher (see hsqc_threshold; None disables the noise floor). Its intensity is the peak height, not
     the peak volume. Use against point templates: a broad peak given as many grid points can
     be matched more cheaply by a mixture of templates scattered inside it than by the one
     template it belongs to.
@@ -170,19 +207,19 @@ def load_hsqc_maxima(path,
     if scale_nucl is None:
         raise TypeError("load_hsqc_maxima: scale_nucl is required; pass {} for no scaling "
                         "or e.g. {'13C': 10} to divide the 13C positions by 10")
-    if not max_peak_fraction or max_peak_fraction <= 0:
-        raise ValueError("load_hsqc_maxima: max_peak_fraction must be > 0")
     unknown = set(scale_nucl) - {"13C", "1H"}
     if unknown:
         raise ValueError(f"load_hsqc_maxima: unknown nuclei in scale_nucl: {sorted(unknown)}")
 
     label = os.path.basename(path).split(".")[0]
     c_ppm, h_ppm, z = read_hsqc_matrix(path)
-    keep = (z == maximum_filter(z, size=size, mode="nearest")) & (z > z.max() * max_peak_fraction)
+    threshold = hsqc_threshold(z, max_peak_fraction, noise_floor)
+    keep = (z == maximum_filter(z, size=size, mode="nearest")) & (z > threshold)
     ci, hi = np.nonzero(keep)
     if verbose:
-        print(f"{label}\nlocal maxima ({size[0]} x {size[1]}) above max * {max_peak_fraction}: "
-              f"{len(ci)}\n")
+        print(f"{label}\nlocal maxima ({size[0]} x {size[1]}) above {threshold:.4g} "
+              f"(max * {max_peak_fraction}, noise floor {noise_floor} sigma, "
+              f"sigma {hsqc_noise_sigma(z):.4g}): {len(ci)}\n")
     positions = np.vstack([c_ppm[ci] / scale_nucl.get("13C", 1),
                            h_ppm[hi] / scale_nucl.get("1H", 1)])
     return Spectrum(positions=positions,
@@ -194,8 +231,6 @@ def load_hsqc_maxima(path,
 def generate_mixture_from_components(components_path,
                                        load_func=None,
                                        nuclei_names = ["13C", "1H"],
-                                       mixture_name="simulated_mixture.csv",
-                                       gt_name="simulated_gt.csv",
                                        seed=0,
                                        save=True,
                                        v=False,
@@ -231,6 +266,9 @@ def generate_mixture_from_components(components_path,
         if i == 0: mixture = components[i] * proportions[i]
         else: mixture += components[i] * proportions[i]
     mixture.label = f"mixture_{seed}"
+
+    if seed == 0: mixture_name, gt_name = "simulated_mixture.csv", "simulated_gt.csv"
+    else: mixture_name, gt_name = f"simulated_mixture_{seed}.csv", f"simulated_gt_{seed}.csv"
 
     mixture_path = os.path.join(out_folder, mixture_name)
     mixture_df = pd.DataFrame(np.column_stack((mixture.positions.T, mixture.intensities)), columns=nuclei_names + ["i"])
