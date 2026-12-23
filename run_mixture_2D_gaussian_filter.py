@@ -41,7 +41,6 @@ def main():
     if is_components_folder:
         generate_mixture_from_components(
             components_path=path,
-            mixture_name="simulated_mixture.csv",
             seed=0,
             v=args.v,
             nuclei_names=["13C", "1H"],
