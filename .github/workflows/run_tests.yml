@@ -46,17 +46,49 @@ env:
   GIT_CONFIG_VALUE_1: ""
 
 jobs:
+  # A nightly run skips itself when a recent run on this branch already tested
+  # the same stack: this commit, built against the same revisions of the
+  # upstream packages. Nightlies build against upstream main, so a commit to
+  # pylmcf reruns the whole stack that night. See .github/scripts/nightly_gate.py.
+  changed:
+    name: Changes since last run
+    if: github.repository_owner == 'michalsta'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      key: ${{ steps.check.outputs.key }}
+      upstream: ${{ steps.check.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # This package's upstream packages of the stack, in dependency order.
+          UPSTREAM: "pylmcf wnet"
+        run: python3 .github/scripts/nightly_gate.py >> "$GITHUB_OUTPUT"
+
+  # Records what this run tests, in its name, for later runs' change check.
+  tested:
+    name: "Tested: ${{ needs.changed.outputs.key }}"
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ needs.changed.outputs.key }}"
+
   # Which combinations run is decided in one place, in Python, where the
   # coverage argument is a readable table and is asserted rather than implied.
   # This job replaced a 6 x 6 x 2 cross-product with two dozen `exclude:` rules
   # duplicated across two near-identical jobs.
   select:
     name: Select CI tier
-    if: github.repository_owner == 'michalsta'
+    needs: changed
+    if: github.repository_owner == 'michalsta' && needs.changed.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
       tier: ${{ steps.pick.outputs.tier }}
       tests: ${{ steps.pick.outputs.tests }}
+      upstream: ${{ needs.changed.outputs.upstream }}
       sanitize: ${{ steps.pick.outputs.sanitize }}
     steps:
       - uses: actions/checkout@v5
@@ -87,6 +119,10 @@ jobs:
           # flag only matters while a version is prerelease -- for every other
           # entry a GA release exists and still wins.
           allow-prereleases: true
+      - name: Build against upstream main (nightly)
+        if: needs.select.outputs.upstream != ''
+        shell: bash
+        run: python .github/scripts/upstream_main.py ${{ needs.select.outputs.upstream }}
       - name: Create isolated venv (POSIX)
         if: runner.os != 'Windows'
         shell: bash
